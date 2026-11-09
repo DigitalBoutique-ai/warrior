@@ -45,36 +45,6 @@
       ],
       "description": "No 'box': with the verified KCC (snapToGround 0.5) a standing capsule sinks through cuboid colliders, fixed or kinematic. Proven by npm run check:physics (FLOOR SINK). Use trimesh."
     },
-    "action": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "op",
-        "target"
-      ],
-      "properties": {
-        "op": {
-          "enum": [
-            "open",
-            "close",
-            "toggle",
-            "move",
-            "spawn",
-            "despawn",
-            "unlock",
-            "win"
-          ]
-        },
-        "target": {
-          "$ref": "#/definitions/id"
-        },
-        "delay": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 30
-        }
-      }
-    },
     "placement": {
       "type": "object",
       "additionalProperties": false,
@@ -202,10 +172,7 @@
       "properties": {
         "type": {
           "enum": [
-            "reach",
-            "collect_all",
-            "defeat_all",
-            "strike"
+            "reach"
           ]
         },
         "pos": {
@@ -215,9 +182,6 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 20
-        },
-        "target": {
-          "$ref": "#/definitions/id"
         }
       }
     },
@@ -306,8 +270,7 @@
             "enum": [
               "pingpong",
               "cycle",
-              "once",
-              "triggered"
+              "once"
             ]
           },
           "collider": {
@@ -336,8 +299,8 @@
               "fall",
               "spike",
               "crush",
-              "fire",
-              "water"
+              "water",
+              "patroller"
             ]
           },
           "y": {
@@ -349,106 +312,9 @@
           "size": {
             "$ref": "#/definitions/vec3"
           },
-          "damage": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 3
-          },
           "period": {
             "type": "number",
             "exclusiveMinimum": 0
-          }
-        }
-      }
-    },
-    "interactables": {
-      "type": "array",
-      "maxItems": 120,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "type",
-          "id",
-          "pos"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "bell",
-              "gate",
-              "plate",
-              "lever",
-              "door",
-              "torch",
-              "rope"
-            ]
-          },
-          "id": {
-            "$ref": "#/definitions/id"
-          },
-          "pos": {
-            "$ref": "#/definitions/vec3"
-          },
-          "rot": {
-            "$ref": "#/definitions/vec3"
-          },
-          "state": {
-            "enum": [
-              "open",
-              "closed",
-              "on",
-              "off"
-            ]
-          },
-          "onStrike": {
-            "type": "array",
-            "maxItems": 8,
-            "items": {
-              "$ref": "#/definitions/action"
-            }
-          },
-          "onEnter": {
-            "type": "array",
-            "maxItems": 8,
-            "items": {
-              "$ref": "#/definitions/action"
-            }
-          },
-          "requires": {
-            "type": "array",
-            "maxItems": 8,
-            "items": {
-              "$ref": "#/definitions/id"
-            }
-          }
-        }
-      }
-    },
-    "enemies": {
-      "type": "array",
-      "maxItems": 80,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "type",
-          "pos"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "charger",
-              "ranged",
-              "blocker",
-              "patroller"
-            ]
-          },
-          "id": {
-            "$ref": "#/definitions/id"
-          },
-          "pos": {
-            "$ref": "#/definitions/vec3"
           },
           "patrol": {
             "type": "array",
@@ -458,43 +324,16 @@
               "$ref": "#/definitions/vec3"
             }
           },
-          "aggroRadius": {
+          "speed": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Cycles per second along patrol. Mandatory on a patroller (lint PATROLLER_TIMING, Q2)."
+          },
+          "phase": {
             "type": "number",
             "minimum": 0,
-            "maximum": 60
-          },
-          "hp": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 12
-          }
-        }
-      }
-    },
-    "collectibles": {
-      "type": "array",
-      "maxItems": 60,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "type",
-          "id",
-          "pos"
-        ],
-        "properties": {
-          "type": {
-            "enum": [
-              "scroll",
-              "charm",
-              "shard"
-            ]
-          },
-          "id": {
-            "$ref": "#/definitions/id"
-          },
-          "pos": {
-            "$ref": "#/definitions/vec3"
+            "exclusiveMaximum": 1,
+            "description": "Offset into the cycle at world clock 0, as a fraction. Position is a pure function of phase + t*speed (Q6). Mandatory on a patroller."
           }
         }
       }

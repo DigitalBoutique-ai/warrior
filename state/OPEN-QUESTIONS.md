@@ -94,3 +94,38 @@ because: D-002 says the field stays empty until the commit implementing the deci
 partial fill would assert the code has properties it lacks. The open part is tracked visibly by the
 `!` checks in SPEC §7. Q4 got `afb3e4b` because it is fully built.
 status: PROVISIONAL
+
+## OQ-007 — Does the patroller stay in `enemies` or move to `hazards`?
+raised: 2026-11-08 by worktree-schema-cut
+options: A keep `enemies` with only patroller allowed | B move to `hazards`, remove `enemies`
+took: B
+because: SPEC §7 row 1 requires the schema to reject `enemies`, and Q6 says a hazard is a moving fall
+plane. The Architect Board allowed either ("if patroller remains"), so this satisfies both.
+status: PROVISIONAL
+
+## OQ-008 — What units do a hazard's `speed` and `phase` use?
+raised: 2026-11-08 by worktree-schema-cut
+options: A `speed` in u/s, `phase` in seconds | B `speed` in cycles/s, `phase` a fraction in [0,1)
+took: B
+because: Q6 defines position as a function of `phase + t*speed`, so both must share a unit, and a
+fraction gives `phase` a real bound. `speed` has no upper bound because none has been measured.
+No engine code reads these fields yet, so overriding costs one commit.
+status: PROVISIONAL
+
+## OQ-009 — Should `FALL_DAMAGE` be an error when Q6 removed damage from the game?
+raised: 2026-11-08 by worktree-schema-cut
+options: A error, as the Architect Board directs | B keep the warning | C error, renamed `DROP_LIMIT`
+took: A
+because: the Board directs it, and exceeding a measured `maxDrop` is still an unproven route. The name
+is now misleading, since nothing takes damage. Q4 names the code but does not set its severity, so
+this rests on the Board, not on Q4. C is worth doing if the reviewer agrees.
+status: PROVISIONAL
+
+## OQ-010 — The example level names a refused mechanic and uses a chapter 3 move in chapter 2. Fix both?
+raised: 2026-11-08 by worktree-schema-cut
+options: A only remove the fields | B also rename it and move it to chapter 3
+took: B
+because: Q7 says agents copy examples more faithfully than they follow rules. "Temple of Silent Bells"
+names a refused puzzle, and `via: platform` arrives in chapter 3 (Q5). `lighting.sunAngle` and
+`intensity` are also gone from the example, because row 16 refuses them.
+status: PROVISIONAL

@@ -36,17 +36,13 @@ export function lintLevel(level, manifest){
   const P=w=>Array.isArray(w)?w:w.pos;
 
   const ids=new Map();
-  for (const k of ['platforms','interactables','enemies','collectibles'])
+  for (const k of ['platforms'])
     for (const e of level[k]??[]){ if(!e.id) continue;
       if(ids.has(e.id)) E('DUP_ID',`id "${e.id}" used in ${ids.get(e.id)} and ${k}`); else ids.set(e.id,k); }
 
   const known=new Set(manifest.assets.map(a=>a.name));
   for (const p of [...(level.geometry??[]),...(level.platforms??[])])
     if(!known.has(p.asset)) E('UNKNOWN_ASSET',`"${p.asset}" not in manifest`);
-
-  for (const i of level.interactables??[])
-    for (const a of [...(i.onStrike??[]),...(i.onEnter??[])])
-      if(a.op!=='win'&&!ids.has(a.target)) E('DANGLING_TARGET',`"${i.id}" -> unknown "${a.target}"`);
 
   const b=level.bounds, cp=level.critical_path;
   if(!inB(level.spawn.pos,b)) E('OOB','spawn outside bounds');
@@ -69,7 +65,7 @@ export function lintLevel(level, manifest){
       : m.maxRise;
     if(h>m.maxH)      E('UNREACHABLE',`seg ${i-1}->${i} via ${via}: ${h.toFixed(1)}u > ${m.maxH}u`);
     if(rise>riseLimit)E('UNREACHABLE',`seg ${i-1}->${i} via ${via}: +${rise.toFixed(1)}u rise > ${riseLimit.toFixed(1)}u limit${m.slope?` (${m.slope}deg slope over ${h.toFixed(1)}u run)`:''}`);
-    if(-rise>m.maxDrop)W('FALL_DAMAGE',`seg ${i-1}->${i}: ${(-rise).toFixed(1)}u drop`);
+    if(-rise>m.maxDrop)E('FALL_DAMAGE',`seg ${i-1}->${i}: ${(-rise).toFixed(1)}u drop`);
     if(via==='platform'){
       const pid=cp[i].platform;
       if(!pid||ids.get(pid)!=='platforms') E('BAD_PLATFORM_REF',`seg ${i-1}->${i} via platform needs a valid "platform" id`);
@@ -81,13 +77,20 @@ export function lintLevel(level, manifest){
   const last=P(cp.at(-1));
   if(level.goal.pos&&d(last,level.goal.pos)>(level.goal.radius??3)) E('PATH_END','path does not end in goal radius');
 
+  // Q2: speed and phase are mandatory on a patroller, same severity as a missing via.
+  (level.hazards??[]).forEach((hz,i)=>{
+    if(hz.type!=='patroller') return;
+    if(!Number.isFinite(hz.speed)||hz.speed<=0) E('PATROLLER_TIMING',`hazards[${i}] needs "speed" > 0, got ${hz.speed}`);
+    if(!Number.isFinite(hz.phase)||hz.phase<0||hz.phase>=1) E('PATROLLER_TIMING',`hazards[${i}] needs "phase" in [0,1), got ${hz.phase}`);
+  });
+
   for(const hz of level.hazards??[]){
     if(hz.type==='fall'||!hz.pos) continue;
     for(const w of cp){ const p=P(w), s=hz.size??[1,1,1];
       if(Math.abs(p[0]-hz.pos[0])<s[0]/2&&Math.abs(p[2]-hz.pos[2])<s[2]/2&&Math.abs(p[1]-hz.pos[1])<3)
         E('HAZARD_ON_PATH',`${hz.type} hazard on a critical_path waypoint`); }
   }
-  if(!(level.hazards??[]).some(h=>h.type==='fall')) W('NO_FALL_PLANE','no fall plane — leaving the world never respawns');
+  if(!(level.hazards??[]).some(h=>h.type==='fall')) E('NO_FALL_PLANE','no fall plane — leaving the world never respawns');
 
   const segs=segmentsOf(level), CL=CHAPTER_SEGMENTS;
   if(level.chapter>=CL.fromChapter&&(segs<CL.min||segs>CL.max))

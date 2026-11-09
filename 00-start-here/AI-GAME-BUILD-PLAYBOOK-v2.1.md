@@ -230,6 +230,11 @@ nonsense as a jump and normal as a run, and neither the linter nor the bot could
 was meant. An agent hitting that would have loosened the check until it passed, silently
 removing the only proof that levels are completable.
 
+> **[SUPERSEDED — PHASE-0-DECISIONS Q7]** Do not copy the example below. Its interactables, enemies,
+> collectibles and hazard `damage` no longer exist in `levels/level.schema.json`. The current example
+> is `tools/example-level.json`. This block is kept only for the `via` annotations the text above
+> describes.
+
 ```jsonc
 {
   "id": "02-temple-of-silent-bells",
@@ -320,7 +325,6 @@ depth, unknown entity types, malformed vec3s, out-of-range numbers, short arrays
 ```
 DUP_ID              an id reused across any two entity arrays   ← schema cannot express this
 UNKNOWN_ASSET       asset not in the build manifest
-DANGLING_TARGET     an action points at an id that does not exist
 OOB                 spawn/goal/waypoint/checkpoint/patrol outside bounds
 NO_VIA              a waypoint with no declared move
 BAD_VIA             an unknown move name
@@ -330,10 +334,11 @@ PATH_START          critical_path[0] is not at spawn
 PATH_END            path does not end inside the goal radius
 HAZARD_ON_PATH      a hazard sits on a waypoint — the bot dies every run
 SIZE                level JSON over 120 KB
-FALL_DAMAGE (warn)  drop exceeds safe-fall height
+PATROLLER_TIMING    a patroller hazard without a valid speed or phase
+FALL_DAMAGE (error) drop exceeds safe-fall height
 CHECKPOINT_GAP (warn) punishing spacing
 TIGHT (warn)        segment within 10% of its move limit
-NO_FALL_PLANE (warn) no fall hazard — leaving the world never respawns
+NO_FALL_PLANE (error) no fall hazard — leaving the world never respawns
 ```
 
 Wire both into a pre-commit hook and CI. `npm run lint:levels` must be green before any

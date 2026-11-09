@@ -71,7 +71,9 @@ Levels are data, not code. You write `levels/<id>.json` against `levels/level.sc
 3. **`via: platform` names its platform** by id (`BAD_PLATFORM_REF`).
 4. **The path starts at spawn and ends in the goal radius** (`PATH_START`, `PATH_END`). No hazard
    sits on a waypoint (`HAZARD_ON_PATH`, static only: moving-hazard collisions are the bot's job).
-5. **Every level has a fall plane** (`NO_FALL_PLANE` warns).
+5. **Every level has a fall plane** (`NO_FALL_PLANE`), **no drop exceeds its move's `maxDrop`**
+   (`FALL_DAMAGE`), and **every patroller hazard declares `speed` and `phase`** (`PATROLLER_TIMING`).
+   All three are errors.
 6. **One level file = one chapter.** Use only the moves your chapter has unlocked (SPEC §5).
    *Pending:* the `moves_allowed` field and its check. Until they land, the SPEC §5 table is the
    rule.
@@ -80,9 +82,9 @@ Levels are data, not code. You write `levels/<id>.json` against `levels/level.sc
 9. **Asset names are `lower_snake_case`** (`assetRef` pattern) and must exist in
    `assets/dist/manifest.json` (`UNKNOWN_ASSET`).
 10. **Every platform attaches to the cliff mass.** Nothing floats in open space (Q2b, unenforced).
-11. **Do not copy `tools/example-level.json` yet.** It still has a charger, a bell, a gate and a
-    scroll, all refused (SPEC §7). Its rewrite is queued with the schema cut. Copy
-    `levels/00-gym.json` for structure.
+11. **Copy `tools/example-level.json` for the shape of a chapter level.** It holds only what SPEC §7
+    allows, including a patroller hazard. It is not a playable level: its assets are placeholders
+    from `tools/manifest.example.json`.
 
 Verify before reporting done:
 `npm run lint:levels && npm run lint:not-list && npm run playtest -- --level=<id>`
