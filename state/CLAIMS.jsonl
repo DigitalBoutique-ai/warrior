@@ -277,3 +277,4 @@
 {"id":"SINGLE-JUMP-WALLS","agent":"codex","ts":"2026-11-29T17:39:53.236Z","released":true}
 {"id":"CEDAR-SHRINE-SLICE","agent":"codex","ts":"2026-11-29T22:40:06.482Z","ttl_min":90}
 {"id":"CEDAR-SHRINE-SLICE","agent":"codex","ts":"2026-11-29T22:40:38.400Z","released":true}
+{"id":"CONTINUOUS-CAMPAIGN","agent":"codex","ts":"2026-11-29T22:56:49.241Z","ttl_min":180}
