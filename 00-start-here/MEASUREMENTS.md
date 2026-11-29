@@ -2782,3 +2782,34 @@ chapter stage also pass. Real Chromium keyboard checks showed the kneel ducking 
 sweep, an airborne kick landing once and staggering its target, and replay
 advancing while live ticks and player position stood still. The new kneel and
 kick also responded to actual Chromium touch events.
+
+## D-033 Watchtower Ridge
+
+The authored geometry and both route fixtures are in
+`tools/levelgen/watchtower-ridge-07.mjs`. A 13 m timber crossing reaches the fork
+after a turn around the bank. The upper route climbs five 0.30 m steps that
+fit the measured 0.34 m autostep, crosses a 16 m span, and turns at a stone perch
+onto a 7.85 m bridge. The 0.24 m rails are collision. The shortcut uses 3.40 m
+rope decks and two regular jumps. The first jumps a 2.40 m break and the second
+lands on the arena shelf 1.50 m above the deck. The 0.06 m radius cables and
+plank edges use ink-deep around pale board tops, so the lower crossing reads
+against the stone faces. The fork, rejoin and exit checkpoints serve both routes.
+
+The shared 28 × 18 m arena provides solid ground for the camera and fights.
+The lookout and gate guard are 8.71 m apart and both stand beyond the rejoin
+checkpoint. In the trace the tower guard notices the player 0.90 s after the
+lookout falls. The watchtower roof reaches y 11 m at its peak. The final torii
+stands 4.70 m to the side of the exit line to clear the sightline past the
+painted gate roof. Three solid rock faces frame the ridge and thirteen footings
+sit below the walking surface. The rock mesh keeps the existing directional
+light blend and uses ink-deep for the ridge's shaded sides.
+
+Scene budgets on Chromium 158 SwiftShader peak at 63 draw calls and 278,048
+triangles over the switchback trace and six fixed cameras. Tier-1 ceilings
+remain 300 calls and 500,000 triangles.
+
+The switchbacks took 23.30 expert simulation seconds and the shortcut took
+17.18. Both routes reached all three checkpoints, cleared the guards before
+the gate opened, and finished without a cropped player frame. The switchback
+phase sweep passed at the spawn and all three checkpoints. First-time player
+duration is unmeasured.

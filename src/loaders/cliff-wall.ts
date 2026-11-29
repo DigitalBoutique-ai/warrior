@@ -2,7 +2,7 @@
 // rock colliders. The distant scenery still uses the painted backdrop.
 import * as THREE from 'three';
 
-import { ramp } from '../engine/palette';
+import { ramp, type RampName } from '../engine/palette';
 
 export const CLIFF_ASSET = 'kit_rock_mass';
 export const CLIFF_MESH = 'cliff-wall';
@@ -19,7 +19,6 @@ const ROCK = {
   walkableHeight: 6,
   up: 0.9,
   light: new THREE.Vector3(-0.65, 0.75, 0.55).normalize(),
-  shade: new THREE.Color(ramp('wash-mid')),
   lit: new THREE.Color(ramp('wash-light')),
   ledge: new THREE.Color(ramp('paper-cream')),
   crown: new THREE.Color(ramp('stone-mid')),
@@ -114,11 +113,15 @@ function appendRidge(bounds: THREE.Box3, seed: number, lowSkyline: boolean,
 }
 
 /** One opaque batch for the cliff and its deeper skyline. */
-export function buildCliffWall(masses: RockMass[], lowSkyline: boolean): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
+export function buildCliffWall(
+  masses: RockMass[],
+  lowSkyline: boolean,
+  sideShadow: RampName = 'wash-mid',
+): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
   const pos: number[] = [], rgb: number[] = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const ab = new THREE.Vector3(), ac = new THREE.Vector3(), n = new THREE.Vector3();
-  const colour = new THREE.Color();
+  const colour = new THREE.Color(), shade = new THREE.Color(ramp(sideShadow));
   const across = (u: THREE.Vector3, v: THREE.Vector3): number => Math.hypot(u.x - v.x, u.z - v.z);
   const emit = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, ledge: boolean): void => {
     n.crossVectors(ab.subVectors(q, p), ac.subVectors(r, p)).normalize();
@@ -127,7 +130,7 @@ export function buildCliffWall(masses: RockMass[], lowSkyline: boolean): THREE.M
     } else if (n.y <= -ROCK.up) {
       colour.copy(ROCK.underside);
     } else {
-      colour.copy(ROCK.shade).lerp(ROCK.lit, Math.max(0, n.dot(ROCK.light)));
+      colour.copy(shade).lerp(ROCK.lit, Math.max(0, n.dot(ROCK.light)));
     }
     pos.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
     for (let k = 0; k < 3; k++) rgb.push(colour.r, colour.g, colour.b);

@@ -1,5 +1,8 @@
 # HANDOFF-COURTYARD (written 2026-11-12 by session `courtyard`, for a fresh session with zero memory)
 
+**Historical handoff for PR #41.** The original Courtyard is still available through Chapters.
+The default Play route follows D-033 in the [current spec](../00-start-here/SPEC.md#5-campaign-order-and-chapter-selection-q5-d-033).
+
 Written because this session's context passed 75 percent, as `00-start-here/PROMPT-COURTYARD.md` asks. **The build
 is finished; what is left is the close-out in section 2.** If the session that wrote this finished it too, the
 last line of this file says COMPLETE.

@@ -146,6 +146,10 @@ export class TouchSource {
   /** Let go of everything: the page lost the fingers (a cancel, a pause, a card, the tab hidden). */
   clear(): void {
     this.releaseStick();
+    this.clearButtons();
+  }
+
+  clearButtons(): void {
     for (const action of Object.keys(this.down) as TouchHeld[]) {
       this.down[action] = false;
       this.tapped[action] = false;

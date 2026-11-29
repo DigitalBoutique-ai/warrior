@@ -161,8 +161,10 @@ export interface WalkOptions {
   startIndex: number;
   /** Stand-in for path[startIndex - 1] as the first segment's origin (a respawn point mid-edge). */
   from?: Waypoint;
-  /** Stop as soon as this checkpoint index is activated (PHASE_SWEEP). Otherwise stop at results. */
+  /** Stop as soon as this checkpoint index is activated (PHASE_SWEEP). */
   untilCheckpoint?: number;
+  /** Stop when the campaign begins loading the next chapter, while the departing level is still installed. */
+  untilHandoff?: boolean;
   /** Hard tick limit for the whole walk. */
   tickLimit: number;
   quiet?: boolean;
@@ -225,7 +227,9 @@ export async function walk(ctx: Ctx, page: import('@playwright/test').Page, opts
   // --trace-seg=N: log every tick of segment N (debugging a move the bot cannot complete)
   const traceSeg = ctx.args['trace-seg'] !== undefined ? Number(ctx.args['trace-seg']) : -1;
   const origin = (k: number): Waypoint => (k === opts.startIndex && opts.from ? opts.from : path[k - 1]!);
-  const done = (s: Snapshot): boolean => s.state === 'results' || (opts.untilCheckpoint !== undefined && s.checkpoints.includes(opts.untilCheckpoint));
+  const done = (s: Snapshot): boolean => s.state === 'results' ||
+    (opts.untilHandoff === true && s.campaign.handoff === 'loading') ||
+    (opts.untilCheckpoint !== undefined && s.checkpoints.includes(opts.untilCheckpoint));
 
   const segLabel = (k: number): string => {
     const w = path[k]!;
@@ -233,6 +237,10 @@ export async function walk(ctx: Ctx, page: import('@playwright/test').Page, opts
   };
 
   while (!done(snap)) {
+    if ((snap.state !== 'play' && snap.state !== 'death') || snap.campaign.handoff) {
+      failure = `navigation stopped in ${snap.state}${snap.campaign.handoff ? ` (campaign handoff: ${snap.campaign.handoff})` : ''} before the goal at ${fmt(snap.feet)}`;
+      break;
+    }
     const ticks = snap.tick - t0;
     if (ticks >= tickLimit) {
       failure = `goal not reached within ${C.stallMultiplier}x the bot budget = ${(tickLimit / FIXED_HZ).toFixed(0)}s; stalled on ${segLabel(Math.min(i, path.length - 1))} at ${fmt(snap.feet)}`;

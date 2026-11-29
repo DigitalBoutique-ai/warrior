@@ -156,10 +156,12 @@ function cable(f: Flats, a: Vec3, b: Vec3, tint: THREE.Color, radius: number): v
 function woodDeck(f: Flats, deck: YardBox): void {
   const alongX = deck.x1 - deck.x0 >= deck.z1 - deck.z0;
   const [a0, a1, u0, u1] = alongX ? [deck.x0, deck.x1, deck.z0, deck.z1] : [deck.z0, deck.z1, deck.x0, deck.x1];
-  const timber = col('stone-mid'), side = col('wash-mid');
-  const exposed = deck.tag === 'bridge_rope';
-  const soft = col(exposed ? 'wash-light' : 'mist-pale');
-  const boardShade = exposed ? timber : col('paper-cream');
+  const weathered = deck.tag === 'bridge_rope_weathered';
+  const darkPlanks = deck.tag === 'bridge_rope';
+  const exposed = darkPlanks || weathered;
+  const timber = col('stone-mid'), side = col(weathered ? 'ink-deep' : 'wash-mid');
+  const soft = col(darkPlanks ? 'wash-light' : 'mist-pale');
+  const boardShade = darkPlanks ? timber : col('paper-cream');
   const p = (a: number, u: number, y: number): Vec3 => alongX ? [a, y, u] : [u, y, a];
   const member = (lo: number, hi: number, crossLo: number, crossHi: number, bottom: number, top: number, topTint: THREE.Color): void => {
     f.box(alongX
@@ -185,7 +187,7 @@ function woodDeck(f: Flats, deck: YardBox): void {
     }
   }
   // The timber understructure is below the deck, so it never forms an invisible obstacle.
-  if (deck.tag !== 'bridge_rope') {
+  if (!exposed) {
     inside(a0 + 0.45, a1 - 0.45, (a) => member(a - 0.13, a + 0.13, u0 - 0.2, u1 + 0.2, deck.y0 - 0.24, deck.y0, timber));
     for (const u of [u0 + 0.12, u1 - 0.12]) {
       inside(a0 + 0.65, a1 - 0.65, (a) => {
@@ -194,6 +196,7 @@ function woodDeck(f: Flats, deck: YardBox): void {
     }
     return;
   }
+  const radius = weathered ? 0.06 : DECK.ropeRadius;
   const endHeight = deck.y1 + 1.53, lowHeight = deck.y1 + 0.72;
   const ropeY = (a: number): number => lowHeight + (endHeight - lowHeight) * (2 * (a - a0) / (a1 - a0) - 1) ** 2;
   for (const u of [u0 - 0.07, u1 + 0.07]) {
@@ -203,8 +206,8 @@ function woodDeck(f: Flats, deck: YardBox): void {
     let last: Vec3 | undefined;
     inside(a0 + 0.12, a1 - 0.12, (a) => {
       const next = p(a, u, ropeY(a));
-      if (last) cable(f, last, next, side, DECK.ropeRadius);
-      cable(f, p(a, u, deck.y0), next, side, DECK.ropeRadius * 0.65);
+      if (last) cable(f, last, next, side, radius);
+      cable(f, p(a, u, deck.y0), next, side, radius * 0.65);
       last = next;
     });
   }
@@ -340,7 +343,7 @@ export function buildCourtyard(boxes: YardBox[], doors: YardBox[]): Courtyard {
     for (const b of boxes) {
       if (b.tag === 'trail') trail.box(b, (n) => n[1] > 0 ? col('mist-pale') : n[0] > 0 || n[2] > 0 ? stone : dark);
       else if (b.tag === 'cedar') cedarTree(cedars, b);
-      else if (b.tag === 'bridge_timber' || b.tag === 'bridge_covered' || b.tag === 'bridge_rope') woodDeck(deck, b);
+      else if (b.tag === 'bridge_timber' || b.tag === 'bridge_covered' || b.tag === 'bridge_rope' || b.tag === 'bridge_rope_weathered') woodDeck(deck, b);
       else if (b.tag === 'bridge_rail' || b.tag === 'bridge_post') deck.box(b, (n) => n[1] > 0 ? light : stone);
       else if (b.tag === 'fork_sign') {
         shrine.box(b, (n) => n[2] > 0 ? col('mist-pale') : stone);

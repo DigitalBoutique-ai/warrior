@@ -165,11 +165,11 @@
 
       /* D-025: the chapter list. A card of paper over whatever it was opened from (the title, or the how-to-play
          page), which shows through a wash of paper. Every chapter is a button; none is ever locked. */
-      #chapters { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; overflow: auto; box-sizing: border-box;
+      #chapters { position: fixed; inset: 0; z-index: 45; display: grid; place-items: start center; overflow: auto; box-sizing: border-box;
                   padding: 16px; background: rgba(224, 212, 190, 0.8); color: var(--ink);
                   font: 400 clamp(15px, 1.05vw + 9px, 21px)/1.5 var(--serif); -webkit-overflow-scrolling: touch; }
       #chapters[hidden] { display: none; }
-      #chapters .card { box-sizing: border-box; width: min(100%, 25em); padding: 1.1em 1.3em 1.2em; background: var(--paper);
+      #chapters .card { box-sizing: border-box; width: min(100%, 25em); margin-block: auto; padding: 1.1em 1.3em 1.2em; background: var(--paper);
                         border: 0.12em solid var(--ink); border-radius: 0.3em; }
       #chapters h1 { font-size: 1.05em; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin: 0 0 0.9em;
                      padding-bottom: 0.25em; border-bottom: 0.08em solid var(--ink); }
@@ -193,12 +193,7 @@
       html.touch #hint { display: none; }
       /* the teach line moves to the top, clear of the thumbs, between the screen's corners */
       html.touch #teach { top: calc(10px + env(safe-area-inset-top, 0px)); bottom: auto; max-width: min(calc(100vw - 148px), 44em); }
-      /* The chapter list on a phone held sideways is taller than the screen with five chapters: Back was below the
-         fold, and a card centred in a box that overflows cannot be scrolled to its top. On touch the card is centred
-         by its own margins (which give way when it does not fit), and on a short screen the chapters stand in two
-         columns, so the whole list and Back are on screen at once. */
-      html.touch #chapters { place-items: start center; }
-      html.touch #chapters .card { margin: auto 0; }
+      /* Two columns keep the chapter choices within reach on short touch screens. */
       @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
         html.touch #chapters .card { width: min(100%, 44em); padding: 0.8em 1.1em 0.9em; }
         html.touch #chapters h1 { margin-bottom: 0.6em; }

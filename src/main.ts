@@ -16,7 +16,7 @@ import { DevTools, type AirSegment } from './engine/tools';
 import { Player, TUNING } from './entities/player';
 import { LandingMark } from './entities/landing-mark';
 import { Instrument, type InstrumentReport } from './systems/instrument';
-import { entryLevel, JOURNEY_ENTRY_ID, nextLevel } from './systems/progression';
+import { campaignChain, campaignNext, entryLevel, JOURNEY_ENTRY_ID, nextLevel, WATCHTOWER_ID, type LevelRef } from './systems/progression';
 import { FightDirector } from './systems/fight-director';
 import { FIGHT_REPLAY_KEY, JourneyHud } from './ui/journey-hud';
 import { buildLevel, bundledLevelSources, fetchLevelFresh, levelIndex, loadLevel, parseLevel, prepareLevel, MANIFEST, type LevelData, type LevelInstance, type PreparedLevel, type Vec3 } from './loaders/level';
@@ -79,6 +79,13 @@ export interface FightReplaySnapshot {
   progress: number;
 }
 
+interface CampaignSnapshot {
+  active: boolean;
+  travels: number;
+  next: string | null;
+  handoff: 'loading' | 'failed' | null;
+}
+
 export interface HarnessSnapshot {
   tick: number;
   frame: number;
@@ -100,6 +107,7 @@ export interface HarnessSnapshot {
   kickTime: number | null;
   kicks: number;
   fightReplay: FightReplaySnapshot;
+  campaign: CampaignSnapshot;
   /** D-026: the level's gate, 0 shut to 1 open; null on a level with no gate */
   gate: number | null;
   /** fixed ticks that consumed an input frame (every executed tick except `death` ticks) */
@@ -247,6 +255,7 @@ export interface TouchProbeSnapshot {
   kickTime: number | null;
   kicks: number;
   fightReplay: FightReplaySnapshot;
+  campaign: CampaignSnapshot;
   enemies: SwordsmanSnapshot[];
   deaths: number;
   /** whose words the page speaks in: the keyboard's, the pad's or the touch controls' */
@@ -293,6 +302,7 @@ function seededRandom(seed: number): () => number {
 
 const HARNESS_SEED = 0x5eed1234;
 const HARNESS_MODE = __HARNESS__ && new URLSearchParams(location.search).get('harness') === '1';
+const HARNESS_CAMPAIGN = HARNESS_MODE && new URLSearchParams(location.search).get('campaign') === '1';
 // D-027: the touch stage's probe, on the real page of a harness build (never with ?harness=1, whose page has no frame loop).
 const TOUCH_PROBE = __HARNESS__ && !HARNESS_MODE && new URLSearchParams(location.search).get('touchprobe') === '1';
 // B-17: ?instrument=on records per-segment play numbers (dev only, never drawn: NOT-list #20).
@@ -342,28 +352,46 @@ async function boot(): Promise<void> {
   let level: LevelInstance | null = null;
   let player: Player | null = null;
   let respawn: { pos: Vec3; facing: number } = { pos: [0, 0, 0], facing: 0 };
-  // The world clock (D-004, B-13): fixed ticks executed while the world runs. Everything that moves
-  // is a pure function of it (B-12). Reset only by install(), i.e. a level (re)load, never by death.
+  // The run clock includes death ticks. Each new area's hazards start at their own authored phase.
   let worldTick = 0;
+  let areaStartTick = 0;
   let deathTicksLeft = 0;
   // Ticks that consumed an input frame. Since D-004 the world also ticks in `death` without reading
   // input, so world ticks != input frames; the harness (chaos) needs this count to stay aligned.
   let inputTicks = 0;
   const worldTime = (): number => worldTick * loop.dt;
+  const areaTime = (): number => (worldTick - areaStartTick) * loop.dt;
   const tmpFeet = new THREE.Vector3();
   // D-014: ?level=<id> is honoured in normal play too (a dev affordance: no default, golden or CI changes).
   // Only a level-file-shaped id is accepted, so the param can never point the fetch anywhere but levels/.
   const levelParam = new URLSearchParams(location.search).get('level');
-  const levelId = levelParam && /^[0-9a-z-]+$/.test(levelParam)
-    ? levelParam
-    : entryLevel(await levelIndex())?.id ?? GAME_RULES.startLevel;
+  const explicitLevel = levelParam && /^[0-9a-z-]+$/.test(levelParam) ? levelParam : null;
+  const levels = await levelIndex();
+  const continuousPlay = HARNESS_CAMPAIGN || (!explicitLevel && !HARNESS_MODE && !INSTRUMENT && shellEnabled());
+  const levelId = explicitLevel ?? (continuousPlay ? campaignChain(levels)[0]?.id : null) ?? entryLevel(levels)?.id ?? GAME_RULES.startLevel;
   // D-014 fix 3: the level the menu starts, and the one finishing it leads to (null after the last
   // chapter). Derived from the levels' own `chapter` field (src/systems/progression.ts).
   let currentId = levelId;
   let nextId: string | null = null;
+  type Travel = {
+    destination: LevelRef;
+    preparation: { kind: 'loading' } | { kind: 'ready'; data: PreparedLevel } | { kind: 'failed' };
+    reachedExit: boolean;
+  };
+  let campaignActive = false;
+  let campaignTravels = 0;
+  let travel: Travel | null = null;
+  const pendingTravel = (): boolean => travel?.reachedExit ?? false;
+  const campaignSnapshot = (): CampaignSnapshot => ({
+    active: campaignActive,
+    travels: campaignTravels,
+    next: travel?.destination.id ?? null,
+    handoff: pendingTravel() ? (travel?.preparation.kind === 'failed' ? 'failed' : 'loading') : null,
+  });
   // Rule log for the playtest harness (cheap; kept in all builds).
   let checkpointLog: number[] = [];
   let deaths = 0;
+  let areaStartDeaths = 0;
   let instrument: Instrument | null = null;
   let instrumentEmitted = false;
   let lastDeath: Vec3 | null = null;
@@ -382,9 +410,11 @@ async function boot(): Promise<void> {
   // D-023: the level's swordsmen, or null on a level with none (every level but chapter 1)
   let enemies: Swordsmen | null = null;
   const isJourney = (): boolean => level?.data.id === JOURNEY_ENTRY_ID;
-  let courtyardClearSaved = false;
-  let courtyardGateEndX = Infinity;
-  const outsideCourtyard = (x: number): boolean => x > courtyardGateEndX;
+  const hasFightCheckpoint = (): boolean => isJourney() || level?.data.id === WATCHTOWER_ID;
+  const hasDetailedFight = (): boolean => hasFightCheckpoint() || (campaignActive && !!enemies);
+  let gateClearSaved = false;
+  let gateEndX = Infinity;
+  const beyondFightGate = (x: number): boolean => hasFightCheckpoint() && !!level?.doors && x > gateEndX;
   /** D-026: the gate of a level whose goal waits, 0 shut to 1 open. Derived every tick from who is standing. */
   let gateShare = 0;
   const NOBODY: readonly { mode: 'fallen' }[] = [];
@@ -410,7 +440,7 @@ async function boot(): Promise<void> {
    * input frame, so this only hands the press to the input system; the sound tap hears the slash start.
    */
   const slash = (): void => {
-    if (!player || !state.is('play') || director.playing || shell?.helpOpen) return;
+    if (!player || !state.is('play') || director.playing || pendingTravel() || shell?.helpOpen) return;
     input.pressSlash();
   };
 
@@ -439,13 +469,17 @@ async function boot(): Promise<void> {
     }
     return foe;
   };
-  const stopReplayInput = (): void => {
+  const clearActionInputs = (): void => {
     journeyHud?.releaseReplayFocus();
     input.clearCombatPresses();
     for (const action of ['jump', 'dash', 'slash', 'kick', 'kneel'] as const) {
       input.holdOff(action);
       pad?.holdOff(action);
     }
+    touch?.clearActionInputs();
+  };
+  const stopReplayInput = (): void => {
+    clearActionInputs();
     touch?.sync();
   };
   let releasingPointerForReplay = false;
@@ -458,7 +492,7 @@ async function boot(): Promise<void> {
       stopReplay();
       return;
     }
-    if (!isJourney() || !state.is('play', 'results') || shell?.helpOpen || shell?.chaptersOpen || overlay.visible || tools.freeCamActive) return;
+    if (!hasDetailedFight() || !state.is('play', 'results') || pendingTravel() || shell?.helpOpen || shell?.chaptersOpen || overlay.visible || tools.freeCamActive) return;
     if (director.start()) {
       input.clearCombatPresses();
       landingMark.mesh.visible = false;
@@ -482,10 +516,24 @@ async function boot(): Promise<void> {
   };
 
   // ---------- level lifecycle ----------
-  const install = (data: PreparedLevel): void => {
+  const install = (data: PreparedLevel, continuing = false): void => {
+    let incomingEnemies: Swordsmen | null = null;
+    if (data.enemies?.length) {
+      const figure = getCharacter(SWORDSMAN.asset);
+      if (!figure) throw new Error(`[level] ${data.id} places swordsmen but "${SWORDSMAN.asset}" is not decoded: prepareLevel was skipped`);
+      incomingEnemies = new Swordsmen(data, figure, [...MANIFEST.values()]);
+      incomingEnemies.root.userData['translates'] = 'enemy'; // NOT #18: a swordsman may translate (D-023)
+    }
+    let incomingLevel: LevelInstance;
+    try {
+      incomingLevel = buildLevel(data, physics);
+    } catch (err) {
+      incomingEnemies?.dispose();
+      throw err;
+    }
     director.stop();
     level?.dispose();
-    level = buildLevel(data, physics);
+    level = incomingLevel;
     document.body.dataset['level'] = data.id; // D-014: which level a PLAYER reached (read by REACHABLE; never rendered)
     renderer.scene.add(level.root, level.debugRoot);
     renderer.scene.fog = data.fog
@@ -500,17 +548,11 @@ async function boot(): Promise<void> {
       renderer.scene.add(player.mesh);
     }
     enemies?.dispose();
-    enemies = null;
-    if (data.enemies?.length) {
-      const figure = getCharacter(SWORDSMAN.asset);
-      if (!figure) throw new Error(`[level] ${data.id} places swordsmen but "${SWORDSMAN.asset}" is not decoded: prepareLevel was skipped`);
-      enemies = new Swordsmen(data, figure, [...MANIFEST.values()]); // the manifest: what stands on his ground is cut out of it by its size (B-79)
-      enemies.root.userData['translates'] = 'enemy'; // NOT #18: a swordsman may translate (D-023)
-      renderer.scene.add(enemies.root);
-    }
-    director.setActors(player.mesh, data.id === JOURNEY_ENTRY_ID ? enemies?.root ?? null : null);
-    courtyardClearSaved = false;
-    courtyardGateEndX = Math.max(-Infinity, ...data.geometry.flatMap((g) => {
+    enemies = incomingEnemies;
+    if (enemies) renderer.scene.add(enemies.root);
+    director.setActors(player.mesh, hasDetailedFight() ? enemies?.root ?? null : null);
+    gateClearSaved = false;
+    gateEndX = Math.max(-Infinity, ...data.geometry.flatMap((g) => {
       if (g.tag !== GATE.doorTag) return [];
       const width = typeof g.scale === 'number' ? g.scale : g.scale?.[0] ?? 0;
       return [g.pos[0] + width / 2];
@@ -524,28 +566,87 @@ async function boot(): Promise<void> {
     respawn = { pos: data.spawn.pos, facing: data.spawn.facing };
     camRig.setYaw(facing);
     camRig.snap(player.feet(tmpFeet), player.facing);
-    input.resetRecording();
     tools.probe.reset();
-    worldTick = 0;
+    if (continuing) {
+      clearActionInputs();
+    } else {
+      input.resetRecording();
+      worldTick = 0;
+      deaths = 0;
+      lastDeath = null;
+    }
+    areaStartTick = worldTick;
+    areaStartDeaths = deaths;
     deathTicksLeft = 0;
     checkpointLog = [];
-    deaths = 0;
     instrument = INSTRUMENT ? new Instrument(data, GAME_RULES.checkpointRadius) : null;
     instrumentEmitted = false;
-    lastDeath = null;
     tap?.reset();
     teach?.setLevel(data); // D-025: this level's places; the moves made in this visit stay made
     showTeach(null);
     clearError();
   };
 
-  const startLevel = async (id: string = currentId): Promise<void> => {
+  const stopCampaign = (): void => {
+    campaignActive = false;
+    campaignTravels = 0;
+    travel = null;
+  };
+
+  const leaveTravelExit = (): void => {
+    if (travel) travel.reachedExit = false;
+  };
+
+  const preloadTravel = (destination: LevelRef, reachedExit = false): void => {
+    const request: Travel = { destination, preparation: { kind: 'loading' }, reachedExit };
+    travel = request;
+    void loadLevel(destination.id).then(prepareLevel).then((data) => {
+      request.preparation = { kind: 'ready', data };
+      finishTravel(request);
+    }, (err: unknown) => failTravel(request, err));
+  };
+
+  const preloadNext = (data: PreparedLevel): void => {
+    const destination = campaignNext(levels, data);
+    if (destination) preloadTravel(destination);
+  };
+
+  const failTravel = (request: Travel, err: unknown): void => {
+    if (request !== travel) return;
+    request.preparation = { kind: 'failed' };
+    console.warn(`[campaign] Could not prepare ${request.destination.id}`, err);
+  };
+
+  const finishTravel = (request: Travel): void => {
+    if (request !== travel || !request.reachedExit || request.preparation.kind !== 'ready' || !state.is('play')) return;
+    const { data } = request.preparation;
+    try {
+      install(data, true);
+    } catch (err) {
+      failTravel(request, err);
+      return;
+    }
+    currentId = data.id;
+    campaignTravels++;
+    travel = null;
+    preloadNext(data);
+    touch?.sync();
+  };
+
+  const retryTravel = (): void => {
+    if (travel?.reachedExit && travel.preparation.kind === 'failed' && state.is('play')) preloadTravel(travel.destination, true);
+  };
+
+  const startLevel = async (id: string = currentId, campaign = false): Promise<void> => {
+    stopCampaign();
     state.transition('loading');
     try {
       const data = await prepareLevel(await loadLevel(id)); // decode mesh assets, then the sync build
-      nextId = nextLevel(await levelIndex(), { id: data.id, chapter: data.chapter })?.id ?? null;
+      campaignActive = campaign && campaignChain(levels).some((area) => area.id === data.id);
+      nextId = campaignActive ? null : nextLevel(levels, data)?.id ?? null;
       currentId = id;
       install(data);
+      if (campaignActive) preloadNext(data);
       state.transition('play');
     } catch (err) {
       showError(err);
@@ -555,19 +656,23 @@ async function boot(): Promise<void> {
 
   /** Validate FIRST; an invalid edit never replaces the running level. */
   const hotReload = (data: PreparedLevel): void => {
-    if (!state.can('loading')) return;
+    if (data.id !== level?.data.id || !state.is('play', 'pause', 'death', 'results')) return;
     const wasPaused = state.is('pause');
+    install(data, campaignActive);
+    travel = null;
     state.transition('loading');
-    install(data);
+    if (campaignActive) preloadNext(data);
     state.transition('play');
     if (wasPaused) state.transition('pause');
     console.info(`[level] hot-reloaded ${data.id}`);
   };
 
   const reloadFromDisk = async (): Promise<void> => {
-    const id = level?.data.id ?? levelId;
+    const source = level;
+    const id = source?.data.id ?? levelId;
     try {
-      hotReload(await prepareLevel(import.meta.env.DEV ? await fetchLevelFresh(id) : await loadLevel(id)));
+      const data = await prepareLevel(import.meta.env.DEV ? await fetchLevelFresh(id) : await loadLevel(id));
+      if (source === level) hotReload(data);
     } catch (err) {
       showError(err);
     }
@@ -575,9 +680,12 @@ async function boot(): Promise<void> {
 
   if (import.meta.hot) {
     import.meta.hot.on('level:changed', (msg: { id: string; text: string }) => {
-      if (msg.id !== level?.data.id) return;
+      const source = level;
+      if (msg.id !== source?.data.id) return;
       try {
-        prepareLevel(parseLevel(msg.text, `levels/${msg.id}.json`)).then(hotReload, showError);
+        void prepareLevel(parseLevel(msg.text, `levels/${msg.id}.json`)).then((data) => {
+          if (source === level) hotReload(data);
+        }).catch(showError);
       } catch (err) {
         showError(err);
       }
@@ -618,8 +726,8 @@ async function boot(): Promise<void> {
         const furthest = checkpointLog.length ? Math.max(...checkpointLog) : -1;
         if (i >= furthest) {
           respawn = { pos: c.pos, facing: c.facing ?? respawn.facing };
-          if (!courtyardClearSaved && isJourney() && outsideCourtyard(c.pos[0]) && enemies?.allDown()) {
-            courtyardClearSaved = true;
+          if (!gateClearSaved && beyondFightGate(c.pos[0]) && enemies?.allDown()) {
+            gateClearSaved = true;
             touch?.sync();
           }
         }
@@ -631,7 +739,15 @@ async function boot(): Promise<void> {
     if (Math.hypot(f.x - g.pos[0], f.z - g.pos[2]) < (g.radius ?? GAME_RULES.goalRadiusDefault) && Math.abs(f.y - g.pos[1]) < GAME_RULES.goalHeightTolerance &&
         goalCounts(g.once_clear, enemies?.sims ?? NOBODY)) {
       player.cancelCombat();
-      state.transition('results');
+      if (travel) {
+        const request = travel;
+        request.reachedExit = true;
+        clearActionInputs();
+        showTeach(null);
+        queueMicrotask(() => finishTravel(request));
+      } else {
+        state.transition('results');
+      }
     }
   };
 
@@ -642,7 +758,7 @@ async function boot(): Promise<void> {
     return {
       present, x: f.x, y: f.y, z: f.z, facing: p.facing,
       cutting: present && p.cutting(), slashId: p.slashCount,
-      kicking: present && p.kicking(), kickId: p.kickCount, kneeling: p.kneeling, detailed: isJourney(),
+      kicking: present && p.kicking(), kickId: p.kickCount, kneeling: p.kneeling, detailed: hasDetailedFight(),
     };
   };
   const NO_FIGHT: FightEvent[] = [];
@@ -669,28 +785,27 @@ async function boot(): Promise<void> {
   let hands: 'keys' | 'pad' | 'touch' = 'keys';
   /** Put what the rule says on the page. The key carries whose keys it is written in, so a change of hands rebuilds it. */
   const showTeach = (shown: TeachShown | null): void => {
-    if (isJourney() && enemies && !enemies.allDown()) shown = null; // the courtyard panel owns first-fight prompts
+    if (isJourney() && enemies && !enemies.allDown()) shown = null; // the opening fight panel owns these prompts
     shell?.showTeach(shown ? `${shown.line}|${hands}` : null, shown?.line ?? null, shown?.spot ?? null);
   };
   // D-027: the touch stage's log of played ticks. Only ever filled in a harness build's probe page.
   const probeLog: TouchProbeTick[] = [];
 
   const onFixedUpdate = (dt: number): void => {
-    if (!level || !player || director.playing) return;
+    if (!level || !player || director.playing || pendingTravel()) return;
     worldTick++; // every executed tick advances the world: play, death, or an explicit frame step
     if (state.is('death')) {
       // D-004: the world runs while you are dead. Pose it and step physics (kinematic bodies follow);
       // the player and input do not advance, and nothing is recorded, so traces stay aligned.
-      level.fixedUpdate(worldTime(), dt);
+      level.fixedUpdate(areaTime(), dt);
       physics.step(dt);
       enemies?.fixedUpdate(dt, warriorView(player, false)); // they finish what they were doing; nobody is there to see or cut
       gateTick(dt); // D-026: an open gate stays open over a death; the respawn below shuts it
       if (--deathTicksLeft <= 0) {
         const [x, y, z] = respawn.pos;
         player.teleport({ x, y, z }, respawn.facing * DEG2RAD);
-        // The outdoor checkpoint commits the arena clear. Falling at a bridge
-        // keeps the cleared gate and resumes at the latest torii.
-        if (!courtyardClearSaved) enemies?.reset();
+        // In gated fights, reaching the torii beyond the gate makes the clear survive a fall.
+        if (!gateClearSaved) enemies?.reset();
         gateTick(dt, true);
         camRig.snap(player.feet(tmpFeet), player.facing);
         state.transition('play');
@@ -702,9 +817,9 @@ async function boot(): Promise<void> {
     }
     profiler.begin('gameplay');
     let frame = input.sample(camRig.yaw, !tools.freeCamActive);
-    if (!isJourney() && (frame.kneel || frame.kick)) frame = { ...frame, kneel: false, kick: false };
+    if (!hasDetailedFight() && (frame.kneel || frame.kick)) frame = { ...frame, kneel: false, kick: false };
     inputTicks++;
-    level.fixedUpdate(worldTime(), dt);
+    level.fixedUpdate(areaTime(), dt);
     player.fixedUpdate(dt, frame);
     if (__HARNESS__ && TOUCH_PROBE) {
       if (probeLog.length >= 6000) probeLog.shift();
@@ -724,7 +839,7 @@ async function boot(): Promise<void> {
     tap?.afterTick(player, checkpointLog.length, fight, gateShare); // D-022: reads the tick, writes nothing
     // D-025: the teach line, the same way: reads the tick, writes nothing. Not on a tick that ended the attempt
     // or the chapter (die() and the results have already cleared it).
-    if (teach && state.is('play')) {
+    if (teach && state.is('play') && !pendingTravel()) {
       const f = player.feet(tmpFeet);
       showTeach(teach.afterTick({ feet: [f.x, f.y, f.z], grounded: player.grounded, pstate: player.state, foes: foesNow(), fell: fight.some((e) => e.kind === 'fell'), riding: ridden(player, f) }));
     }
@@ -736,7 +851,7 @@ async function boot(): Promise<void> {
   function instrumentTick(): void {
     if (!instrument || !level || !player) return;
     const f = player.feet(tmpFeet);
-    instrument.tick({ t: worldTime(), state: state.get(), feet: [f.x, f.y, f.z], checkpoints: checkpointLog, deaths, crows: level.crows() });
+    instrument.tick({ t: areaTime(), state: state.get(), feet: [f.x, f.y, f.z], checkpoints: checkpointLog, deaths: deaths - areaStartDeaths, crows: level.crows() });
     if (!instrumentEmitted && state.is('results')) {
       instrumentEmitted = true;
       const rep = instrument.report();
@@ -779,9 +894,9 @@ async function boot(): Promise<void> {
     } else if (player && !tools.freeCamActive) {
       tmpFeet.copy(player.mesh.position);
       tmpFeet.y -= player.feetOffset();
-      camRig.update(frameDt, tmpFeet, state.simulating() ? player.vel : ZERO, player.facing);
-      if (isJourney()) {
-        foe = state.is('play') ? closestFoe(tmpFeet) : null;
+      camRig.update(frameDt, tmpFeet, state.simulating() && !pendingTravel() ? player.vel : ZERO, player.facing);
+      if (hasDetailedFight()) {
+        foe = state.is('play') && !pendingTravel() ? closestFoe(tmpFeet) : null;
         if (foe) focusFeet.set(foe.x, foe.ground.y, foe.z);
         director.updateShot(frameDt, tmpFeet, foe ? focusFeet : null);
       }
@@ -795,7 +910,7 @@ async function boot(): Promise<void> {
 
     profiler.begin('render');
     if (!skipRender) {
-      if (isJourney() && !cameraOverride && !tools.freeCamActive) director.capture(worldTick, !!foe);
+      if (hasDetailedFight() && !cameraOverride && !tools.freeCamActive && !pendingTravel()) director.capture(worldTick, !!foe);
       renderer.render();
       paintLayer.render();
       drawJourneyHud(foe);
@@ -805,7 +920,8 @@ async function boot(): Promise<void> {
     profiler.endFrame();
   };
 
-  const loop = new GameLoop({ onFixedUpdate, onRender, shouldSimulate: () => state.worldRunning() && !director.playing });
+  const shouldSimulate = (): boolean => state.worldRunning() && !director.playing && !pendingTravel();
+  const loop = new GameLoop({ onFixedUpdate, onRender, shouldSimulate });
 
   const raycaster = new THREE.Raycaster();
   // The H2.5 feel test's three switches, live in the ~ panel (numbers only, so accent is an index into
@@ -838,7 +954,10 @@ async function boot(): Promise<void> {
       raycaster.setFromCamera(ndc, renderer.camera);
       return raycaster.intersectObjects(level.pickables, false)[0]?.point ?? null;
     },
-    teleport: (p) => player?.teleport({ x: p.x, y: p.y + GAME_RULES.teleportLift, z: p.z }),
+    teleport: (p) => {
+      leaveTravelExit();
+      player?.teleport({ x: p.x, y: p.y + GAME_RULES.teleportLift, z: p.z });
+    },
     reloadLevel: () => void reloadFromDisk(),
     tunables: [
       { name: 'player', values: TUNING },
@@ -870,8 +989,7 @@ async function boot(): Promise<void> {
     if (!state.is('menu')) return;
     input.holdOff('jump'); // Space and the pad's A are Play here and jump there: the press that starts the game is not a jump
     pad?.holdOff('jump');
-    // D-025: Play is the first chapter, whatever chapter was played last (the chapter list is how to start another)
-    void startLevel(levelId);
+    void startLevel(levelId, continuousPlay);
   };
   /**
    * D-025: a chapter chosen from the list. The same as Play in everything but which level: the press is the
@@ -916,28 +1034,53 @@ async function boot(): Promise<void> {
           : null,
       })
     : null;
-  const journeyHud = shell ? new JourneyHud(toggleReplay) : null;
+  const journeyHud = shell ? new JourneyHud(toggleReplay, retryTravel) : null;
   const drawJourneyHud = (foe: Swordsmen['sims'][number] | null): void => {
     if (!journeyHud) return;
-    const shown = isJourney() && state.is('play', 'results') && !shell?.helpOpen && !shell?.chaptersOpen;
+    const shown = (campaignActive || hasDetailedFight()) && state.is('play', 'results') && !shell?.helpOpen && !shell?.chaptersOpen;
+    if (travel?.reachedExit && travel.preparation.kind !== 'ready') {
+      const destination = travel.destination.title ?? travel.destination.id;
+      const canRetry = travel.preparation.kind === 'failed';
+      journeyHud.draw({
+        shown, title: destination,
+        instruction: canRetry ? 'This area could not load.' : 'Continuing to the next area…',
+        replayReady: false, canRetry, hands,
+      });
+      return;
+    }
     const replayReady = director.available;
     if (director.playing) {
       journeyHud.draw({ shown, title: 'Slow-motion fight replay', instruction: 'Watch the last exchange.', replayReady, progress: director.replayProgress, hands });
       return;
     }
     const x = player?.mesh.position.x ?? 0, z = player?.mesh.position.z ?? 0;
-    const clear = enemies?.allDown() ?? false;
-    if (!clear) {
+    const areaTitle = level?.data.title ?? '';
+    const nextTitle = travel?.destination.title;
+    const nextHint = nextTitle ? `Continue to ${nextTitle}.` : 'Follow the torii to the summit.';
+    const watchtower = level?.data.id === WATCHTOWER_ID;
+    const atTower = watchtower && checkpointLog.includes(1);
+    if (hasDetailedFight() && enemies && !enemies.allDown() && (isJourney() || foe || atTower)) {
       const controls = hands === 'touch' ? 'Sword · Hold Kneel · Jump, then Kick' : hands === 'pad'
         ? 'X sword · Hold LT to kneel · A then RB to kick'
         : `${keyName(INPUT_CONFIG.bindings.slash[0]!)} sword · Hold ${keyName(INPUT_CONFIG.bindings.kneel[0]!)} to kneel · ${keyName(INPUT_CONFIG.bindings.jump[0]!)} then ${keyName(INPUT_CONFIG.bindings.kick[0]!)} to kick`;
       const instruction = foe?.mode === 'windup'
         ? foe.style === 'sweep' ? 'A sweeping cut is coming. Kneel.' : 'An overhead cut is coming. Move clear.'
-        : 'Defeat the swordsmen to open the far gate.';
-      journeyHud.draw({ shown, title: 'Courtyard', instruction, controls, replayReady, hands });
+        : level?.doors ? 'Defeat the swordsmen to open the far gate.' : 'Defeat the swordsmen guarding the trail.';
+      journeyHud.draw({ shown, title: isJourney() ? 'Courtyard' : areaTitle, instruction, controls, replayReady, hands });
+    } else if (campaignActive && state.is('results')) {
+      journeyHud.draw({ shown, title: areaTitle, instruction: 'The journey is complete.', replayReady, hands });
+    } else if (watchtower && state.is('play')) {
+      const instruction = enemies?.allDown()
+        ? 'Through the open gate, cross the final span.'
+        : checkpointLog.includes(0)
+          ? 'Take the stone steps on the left, or turn right for the lower rope bridge and jump its gap.'
+          : 'Cross the timber span and follow the torii to the fork.';
+      journeyHud.draw({ shown, title: areaTitle, instruction, replayReady, hands });
+    } else if (!isJourney()) {
+      journeyHud.draw({ shown, title: areaTitle, instruction: state.is('results') ? 'The area is complete.' : campaignActive ? nextHint : 'Follow the trail to the last torii.', replayReady, hands });
     } else if (state.is('results')) {
       journeyHud.draw({ shown, title: 'Cedar Shrine reached', instruction: 'The opening journey is complete.', replayReady, hands });
-    } else if (!outsideCourtyard(x)) {
+    } else if (!beyondFightGate(x)) {
       journeyHud.draw({ shown, title: 'Courtyard cleared', instruction: 'Through the far gate, onto the timber bridge.', replayReady, hands });
     } else if (z <= -15 && z > -26 && x >= 66) {
       journeyHud.draw({ shown, title: 'Two ways to the shrine', instruction: 'Facing the shrine: covered bridge left, rope bridge right.', replayReady, hands });
@@ -971,6 +1114,11 @@ async function boot(): Promise<void> {
     }
   };
   state.onChange((to) => {
+    if (to === 'menu') stopCampaign();
+    if (to === 'play' && travel?.reachedExit) {
+      const request = travel;
+      queueMicrotask(() => finishTravel(request));
+    }
     hud.textContent = hudText(to);
     shell?.onState(to);
     touch?.sync(); // D-027: the controls are for a game being played; the cards for one paused or finished
@@ -997,7 +1145,7 @@ async function boot(): Promise<void> {
       return;
     }
     if (p.active()) hands = 'pad';
-    if (p.pressed('replay') && isJourney() && state.is('play', 'results')) {
+    if (p.pressed('replay') && hasDetailedFight() && !pendingTravel() && state.is('play', 'results')) {
       toggleReplay();
       return;
     } // D-025: a teach line names the pad's buttons from here on, until a key is pressed
@@ -1026,6 +1174,7 @@ async function boot(): Promise<void> {
       if (p.pressed('pause')) state.transition('play');
     } else if (state.is('play')) {
       if (p.pressed('pause')) return state.transition('pause');
+      if (pendingTravel() && p.pressed('start')) { p.holdOff('jump'); retryTravel(); }
       if (p.pressed('slash')) slash();
       const look = p.look(frameDt);
       if ((look.x || look.y) && !tools.freeCamActive) camRig.addLook(look.x, look.y);
@@ -1043,7 +1192,7 @@ async function boot(): Promise<void> {
       }
       return;
     }
-    if (!e.repeat && e.code === FIGHT_REPLAY_KEY && !overlay.visible && isJourney() && state.is('play', 'results') && !shell?.helpOpen && !shell?.chaptersOpen) {
+    if (!e.repeat && e.code === FIGHT_REPLAY_KEY && !overlay.visible && hasDetailedFight() && !pendingTravel() && state.is('play', 'results') && !shell?.helpOpen && !shell?.chaptersOpen) {
       toggleReplay();
       e.preventDefault();
       return;
@@ -1057,8 +1206,12 @@ async function boot(): Promise<void> {
     }
     if (shell?.onKey(e, k.start)) return;
     if (!e.repeat && INPUT_CONFIG.bindings.slash.includes(e.code)) slash();
-    if (e.code === k.start && state.is('menu')) void startLevel();
+    if (e.code === k.start && state.is('menu')) startGame();
     else if (e.code === k.start && state.is('results')) afterResults();
+    else if (!e.repeat && e.code === k.start && state.is('play') && pendingTravel()) {
+      e.preventDefault();
+      retryTravel();
+    }
     else if (k.pause.includes(e.code) && state.is('play')) state.transition('pause');
     else if (k.pause.includes(e.code) && state.is('pause')) state.transition('play');
     else if (e.code === k.menu && state.is('pause')) state.transition('menu');
@@ -1119,7 +1272,7 @@ async function boot(): Promise<void> {
     help: shell ? () => shell.openHelp() : null,
     chapters: shell ? () => shell.openChapters(true) : null,
     covered: () => !!shell && (shell.helpOpen || shell.chaptersOpen),
-    detailedFight: () => isJourney() && !courtyardClearSaved,
+    detailedFight: () => hasDetailedFight() && !gateClearSaved,
     replaying: () => director.playing,
     touched: () => { hands = 'touch'; },
   };
@@ -1178,7 +1331,10 @@ async function boot(): Promise<void> {
       accent: (name) => (name ? switchAccent(name) : getAccent()),
       probe: () => tools.probe.history.map((s) => ({ ...s })),
       player: () => (player ? { feet: v3(player.feet()), vel: v3(player.vel), state: player.state, grounded: player.grounded } : null),
-      teleport: (x, y, z, facingDeg) => player?.teleport({ x, y, z }, facingDeg === undefined ? undefined : facingDeg * DEG2RAD),
+      teleport: (x, y, z, facingDeg) => {
+        leaveTravelExit();
+        player?.teleport({ x, y, z }, facingDeg === undefined ? undefined : facingDeg * DEG2RAD);
+      },
       stepTicks: (n) => {
         for (let i = 0; i < n; i++) loop.stepOnce();
       },
@@ -1220,6 +1376,7 @@ async function boot(): Promise<void> {
       kickTime: player?.kickTime ?? null,
       kicks: player?.kickCount ?? 0,
       fightReplay: fightReplaySnapshot(),
+      campaign: campaignSnapshot(),
       gate: level?.doors ? gateShare : null,
     });
     // Fixed simulated clock: exactly one tick per frame, frameDt is always loop.dt, alpha 0.
@@ -1230,7 +1387,7 @@ async function boot(): Promise<void> {
     // the bot's renderEvery had no effect (found on PR 29: phase-sweep 70-84% of a level job, all of it drawing).
     const advance = (n: number, renderEvery = 1, renderLast = true): HarnessSnapshot => {
       for (let i = 0; i < n; i++) {
-        if (state.worldRunning() && !director.playing) loop.stepOnce();
+        if (shouldSimulate()) loop.stepOnce();
         skipRender = !((renderLast && i === n - 1) || (renderEvery > 0 && loop.frameCount % renderEvery === 0));
         onRender(0, loop.dt);
         loop.frameCount++;
@@ -1242,7 +1399,7 @@ async function boot(): Promise<void> {
       version: 'HARNESS_API_V1',
       seed: HARNESS_SEED,
       start: async () => {
-        await startLevel();
+        await startLevel(HARNESS_CAMPAIGN ? levelId : currentId, HARNESS_CAMPAIGN);
         return { ok: state.is('play'), error: errorBanner.style.display === 'block' ? errorBanner.textContent : null };
       },
       advance: (n, renderEvery) => advance(n, renderEvery),
@@ -1253,17 +1410,18 @@ async function boot(): Promise<void> {
       setInput: (frame) => input.setOverride(frame),
       respawnAt: (pos, facing, tick) => {
         if (!level || !player) return snapshot();
-        director.setActors(player.mesh, isJourney() ? enemies?.root ?? null : null);
+        leaveTravelExit();
+        director.setActors(player.mesh, hasDetailedFight() ? enemies?.root ?? null : null);
         if (state.is('results') || state.is('menu')) state.transition('loading');
         if (state.is('loading') || state.is('death') || state.is('pause')) state.transition('play');
-        worldTick = tick;
+        worldTick = areaStartTick + tick;
         deathTicksLeft = 0;
-        level.snapTo(worldTime(), loop.dt);
+        level.snapTo(areaTime(), loop.dt);
         player.teleport({ x: pos[0], y: pos[1], z: pos[2] }, facing * DEG2RAD);
         enemies?.reset();
-        courtyardClearSaved = isJourney() && outsideCourtyard(pos[0]) &&
+        gateClearSaved = beyondFightGate(pos[0]) &&
           level.data.checkpoints.some((c) => c.pos.every((v, i) => v === pos[i]));
-        if (courtyardClearSaved) {
+        if (gateClearSaved) {
           // The exterior phase fixture starts at a checkpoint the player can
           // only have reached after clearing the arena. Recreate that state.
           for (const foe of enemies?.sims ?? []) {
@@ -1427,6 +1585,8 @@ async function boot(): Promise<void> {
       startJson: async (text) => {
         // B-16: a test level goes through the same prepareLevel (mesh decode) as startLevel — the type
         // of install() makes skipping it a compile error.
+        stopCampaign();
+        nextId = null;
         state.transition('loading');
         try {
           install(await prepareLevel(parseLevel(text, 'harness test level')));
@@ -1497,6 +1657,7 @@ async function boot(): Promise<void> {
         return { ok: true, error: null, ...info, maps, materials: mats.map((m) => m.type), top, ktx2: getKtx2Support(), pixels: { covered, nearPalette: near, maxError } };
       },
       teleportPlayer: (pos, facingDeg) => {
+        leaveTravelExit();
         player?.teleport({ x: pos[0], y: pos[1], z: pos[2] }, facingDeg === undefined ? undefined : facingDeg * DEG2RAD);
       },
       paintStretch: (prefixes) => {
@@ -1605,6 +1766,7 @@ async function boot(): Promise<void> {
           kickTime: player?.kickTime ?? null,
           kicks: player?.kickCount ?? 0,
           fightReplay: fightReplaySnapshot(),
+          campaign: campaignSnapshot(),
           enemies: enemies?.snapshot() ?? [],
           deaths,
           hands,
@@ -1616,6 +1778,7 @@ async function boot(): Promise<void> {
       log: (sinceTick) => probeLog.filter((e) => e.tick > sinceTick),
       place: (pos, facingDeg) => {
         if (!player) return;
+        leaveTravelExit();
         player.teleport({ x: pos[0], y: pos[1], z: pos[2] }, facingDeg * DEG2RAD);
         respawn = { pos, facing: facingDeg };
         camRig.setYaw(facingDeg * DEG2RAD);

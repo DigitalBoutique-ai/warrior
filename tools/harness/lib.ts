@@ -113,6 +113,7 @@ export interface Snapshot {
   tick: number;
   frame: number;
   state: string;
+  campaign: { active: boolean; travels: number; next: string | null; handoff: 'loading' | 'failed' | null };
   feet: Vec3;
   vel: Vec3;
   pstate: string;

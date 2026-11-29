@@ -1,0 +1,1422 @@
+{
+  "id": "07-watchtower-ridge",
+  "title": "Watchtower Ridge",
+  "chapter": 7,
+  "palette": "ink",
+  "spawn": {
+    "pos": [
+      0,
+      0,
+      0
+    ],
+    "facing": -90
+  },
+  "goal": {
+    "type": "reach",
+    "pos": [
+      103,
+      1.5,
+      3.8
+    ],
+    "radius": 1.4,
+    "once_clear": true
+  },
+  "bounds": {
+    "min": [
+      -17,
+      -15,
+      -33
+    ],
+    "max": [
+      114,
+      42,
+      24
+    ]
+  },
+  "lighting": {
+    "preset": "ink",
+    "ambienceZone": "courtyard"
+  },
+  "difficulty": 3,
+  "moves_allowed": [
+    "ground",
+    "jump",
+    "wall",
+    "double",
+    "climb",
+    "platform",
+    "dash",
+    "dashjump"
+  ],
+  "hazards": [
+    {
+      "type": "fall",
+      "y": -10
+    }
+  ],
+  "enemies": [
+    {
+      "id": "ridge-lookout",
+      "type": "swordsman",
+      "pos": [
+        67.4,
+        1.5,
+        3.4
+      ],
+      "facing": 90
+    },
+    {
+      "id": "tower-guard",
+      "type": "swordsman",
+      "pos": [
+        76,
+        1.5,
+        4.8
+      ],
+      "facing": 90
+    }
+  ],
+  "checkpoints": [
+    {
+      "pos": [
+        33,
+        0,
+        0
+      ],
+      "facing": 0
+    },
+    {
+      "pos": [
+        61.8,
+        1.5,
+        3.8
+      ],
+      "facing": -90
+    },
+    {
+      "pos": [
+        101.5,
+        1.5,
+        3.8
+      ],
+      "facing": -90
+    }
+  ],
+  "critical_path": [
+    [
+      0,
+      0,
+      0
+    ],
+    {
+      "pos": [
+        9,
+        0,
+        0
+      ],
+      "via": "ground",
+      "note": "Follow the first timber span toward the watchtower"
+    },
+    {
+      "pos": [
+        25.8,
+        0,
+        0
+      ],
+      "via": "ground",
+      "note": "Reach the stone fork landing"
+    },
+    {
+      "pos": [
+        27.6,
+        0,
+        7
+      ],
+      "via": "ground",
+      "note": "Follow the switchback around the point"
+    },
+    {
+      "pos": [
+        33,
+        0,
+        7
+      ],
+      "via": "ground",
+      "note": "Turn to face the fork marker"
+    },
+    {
+      "pos": [
+        33,
+        0,
+        0
+      ],
+      "via": "ground",
+      "note": "Choose upper timber switchbacks or lower rope shortcut"
+    },
+    {
+      "pos": [
+        29.5,
+        0,
+        -3.6
+      ],
+      "via": "ground",
+      "note": "Turn left toward the steps and rail"
+    },
+    {
+      "pos": [
+        30,
+        0,
+        -9
+      ],
+      "via": "ground",
+      "note": "Approach the steps at the lower landing"
+    },
+    {
+      "pos": [
+        30,
+        1.5,
+        -15.2
+      ],
+      "via": "ground",
+      "note": "Climb five stone steps to the upper path"
+    },
+    {
+      "pos": [
+        32,
+        1.5,
+        -17.5
+      ],
+      "via": "ground",
+      "note": "Turn along the high railed plank bridge"
+    },
+    {
+      "pos": [
+        47,
+        1.5,
+        -17.5
+      ],
+      "via": "ground",
+      "note": "Cross the upper span over the ravine"
+    },
+    {
+      "pos": [
+        62,
+        1.5,
+        -17.5
+      ],
+      "via": "ground",
+      "note": "Reach the rock perch and turn toward the tower"
+    },
+    {
+      "pos": [
+        62,
+        1.5,
+        -7
+      ],
+      "via": "ground",
+      "note": "Cross the perpendicular span"
+    },
+    {
+      "pos": [
+        62,
+        1.5,
+        -0.8
+      ],
+      "via": "ground",
+      "note": "Take the last turn onto the arena ledge"
+    },
+    {
+      "pos": [
+        59.2,
+        1.5,
+        3.8
+      ],
+      "via": "ground",
+      "note": "Both routes meet at the watchtower torii"
+    },
+    {
+      "pos": [
+        61.8,
+        1.5,
+        3.8
+      ],
+      "via": "ground",
+      "note": "Take the checkpoint before approaching the guards"
+    },
+    {
+      "pos": [
+        69,
+        1.5,
+        3.8
+      ],
+      "via": "ground",
+      "note": "Fight the lookout on the wide ridge"
+    },
+    {
+      "pos": [
+        76,
+        1.5,
+        3.8
+      ],
+      "via": "ground",
+      "note": "Pass the tower and defeat the gate guard"
+    },
+    {
+      "pos": [
+        82,
+        1.5,
+        3.8
+      ],
+      "via": "ground",
+      "note": "Pass through the opened ridge gate"
+    },
+    {
+      "pos": [
+        93.8,
+        1.5,
+        3.8
+      ],
+      "via": "ground",
+      "note": "Cross the last wooden span"
+    },
+    {
+      "pos": [
+        101.5,
+        1.5,
+        3.8
+      ],
+      "via": "ground",
+      "note": "Take the cliff exit checkpoint"
+    },
+    {
+      "pos": [
+        103,
+        1.5,
+        3.8
+      ],
+      "via": "ground",
+      "note": "Continue to Summit Ridge"
+    }
+  ],
+  "geometry": [
+    {
+      "asset": "prim_box",
+      "pos": [
+        2,
+        -4,
+        0
+      ],
+      "scale": [
+        18,
+        8,
+        14
+      ],
+      "tag": "trail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        4.5,
+        3.35,
+        -5.3
+      ],
+      "scale": [
+        0.5399999999999991,
+        6.7,
+        0.5400000000000009
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        7.2,
+        4,
+        5.4
+      ],
+      "scale": [
+        0.5400000000000009,
+        8,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        17.5,
+        -0.21,
+        0
+      ],
+      "scale": [
+        13,
+        0.42,
+        6.5
+      ],
+      "tag": "bridge_timber"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        17.5,
+        0.45,
+        -3.13
+      ],
+      "scale": [
+        13,
+        0.9,
+        0.2400000000000002
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        17.5,
+        0.45,
+        3.13
+      ],
+      "scale": [
+        13,
+        0.9,
+        0.2400000000000002
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        31.5,
+        -4,
+        0
+      ],
+      "scale": [
+        15,
+        8,
+        20
+      ],
+      "tag": "trail"
+    },
+    {
+      "asset": "kit_torii",
+      "pos": [
+        38,
+        0,
+        -4.6
+      ],
+      "tag": "torii"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        25.8,
+        4.1,
+        -5.8
+      ],
+      "scale": [
+        0.5399999999999991,
+        8.2,
+        0.5400000000000009
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        36.9,
+        4.3,
+        -7.1
+      ],
+      "scale": [
+        0.5400000000000063,
+        8.6,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "lantern",
+      "pos": [
+        28.2,
+        0,
+        -2.7
+      ],
+      "scale": 1.5,
+      "collider": "none"
+    },
+    {
+      "asset": "lantern",
+      "pos": [
+        37.9,
+        0,
+        2.4
+      ],
+      "scale": 1.5,
+      "collider": "none"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        32.235,
+        0.93,
+        -3.015
+      ],
+      "scale": [
+        0.1700000000000017,
+        1.86,
+        0.16999999999999993
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        33.765,
+        0.93,
+        -3.015
+      ],
+      "scale": [
+        0.1700000000000017,
+        1.86,
+        0.16999999999999993
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        33,
+        1.56,
+        -3.015
+      ],
+      "scale": [
+        2.280000000000001,
+        0.76,
+        0.25
+      ],
+      "tag": "fork_sign"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        30,
+        -3.85,
+        -10.35
+      ],
+      "scale": [
+        6.200000000000003,
+        8.3,
+        0.6999999999999993
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        30,
+        -3.7,
+        -11.05
+      ],
+      "scale": [
+        6.200000000000003,
+        8.6,
+        0.7000000000000011
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        30,
+        -3.55,
+        -11.75
+      ],
+      "scale": [
+        6.200000000000003,
+        8.9,
+        0.6999999999999993
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        30,
+        -3.4,
+        -12.45
+      ],
+      "scale": [
+        6.200000000000003,
+        9.2,
+        0.7000000000000011
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        30,
+        -3.25,
+        -13.15
+      ],
+      "scale": [
+        6.200000000000003,
+        9.5,
+        0.6999999999999993
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        32.5,
+        -3.25,
+        -18.25
+      ],
+      "scale": [
+        15,
+        9.5,
+        9.5
+      ],
+      "tag": "trail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        27,
+        4.55,
+        -21
+      ],
+      "scale": [
+        0.5399999999999991,
+        6.1,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        37.2,
+        5.15,
+        -21.8
+      ],
+      "scale": [
+        0.5400000000000063,
+        7.300000000000001,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        48,
+        1.29,
+        -17.5
+      ],
+      "scale": [
+        16,
+        0.41999999999999993,
+        6.799999999999999
+      ],
+      "tag": "bridge_timber"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        48,
+        1.95,
+        -20.78
+      ],
+      "scale": [
+        16,
+        0.8999999999999999,
+        0.23999999999999844
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        48,
+        1.95,
+        -14.219999999999999
+      ],
+      "scale": [
+        16,
+        0.8999999999999999,
+        0.2400000000000002
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        62.5,
+        -3.25,
+        -16.925
+      ],
+      "scale": [
+        13,
+        9.5,
+        12.15
+      ],
+      "tag": "trail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        67.3,
+        5.9,
+        -19.8
+      ],
+      "scale": [
+        0.539999999999992,
+        8.8,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        58.4,
+        4.5,
+        -21.6
+      ],
+      "scale": [
+        0.5400000000000063,
+        6,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        62,
+        1.29,
+        -6.925
+      ],
+      "scale": [
+        7.199999999999996,
+        0.41999999999999993,
+        7.85
+      ],
+      "tag": "bridge_timber"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        58.519999999999996,
+        1.95,
+        -6.925
+      ],
+      "scale": [
+        0.240000000000002,
+        0.8999999999999999,
+        7.85
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        65.47999999999999,
+        1.95,
+        -6.925
+      ],
+      "scale": [
+        0.23999999999999488,
+        0.8999999999999999,
+        7.85
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        43.25,
+        -0.21,
+        4.6
+      ],
+      "scale": [
+        8.5,
+        0.42,
+        3.4
+      ],
+      "tag": "bridge_rope_weathered"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        52.95,
+        -0.21,
+        4.6
+      ],
+      "scale": [
+        6.100000000000001,
+        0.42,
+        3.4
+      ],
+      "tag": "bridge_rope_weathered"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        70,
+        -3.25,
+        6
+      ],
+      "scale": [
+        28,
+        9.5,
+        18
+      ],
+      "tag": "yard"
+    },
+    {
+      "asset": "kit_torii",
+      "pos": [
+        64.3,
+        1.5,
+        3.8
+      ],
+      "tag": "torii"
+    },
+    {
+      "asset": "lantern",
+      "pos": [
+        62.4,
+        1.5,
+        8.7
+      ],
+      "scale": 1.5,
+      "collider": "none"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        65.1,
+        5.1,
+        12.8
+      ],
+      "scale": [
+        0.539999999999992,
+        7.199999999999999,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "lantern",
+      "pos": [
+        76,
+        1.5,
+        9.4
+      ],
+      "scale": 1.5,
+      "collider": "none"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        74.75,
+        1.8,
+        -1.9
+      ],
+      "scale": [
+        6.099999999999994,
+        0.6000000000000001,
+        2
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        74.75,
+        5.535,
+        -1.875
+      ],
+      "scale": [
+        5.900000000000006,
+        0.23000000000000043,
+        2.25
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        72.3,
+        5.25,
+        -2.69
+      ],
+      "scale": [
+        0.47999999999998977,
+        6.300000000000001,
+        0.4400000000000004
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        72.3,
+        5.25,
+        -1.13
+      ],
+      "scale": [
+        0.47999999999998977,
+        6.300000000000001,
+        0.43999999999999995
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        77.2,
+        5.25,
+        -2.69
+      ],
+      "scale": [
+        0.47999999999998977,
+        6.300000000000001,
+        0.4400000000000004
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        77.2,
+        5.25,
+        -1.13
+      ],
+      "scale": [
+        0.47999999999998977,
+        6.300000000000001,
+        0.43999999999999995
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        74.75,
+        7.025,
+        -2.625
+      ],
+      "scale": [
+        4.900000000000006,
+        2.75,
+        0.3099999999999996
+      ],
+      "tag": "shrine_back"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        74.75,
+        8.375,
+        -2.045
+      ],
+      "scale": [
+        7.699999999999989,
+        0.14999999999999858,
+        3.6100000000000003
+      ],
+      "tag": "shrine_roof"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        82.3,
+        -0.8500000000000001,
+        -0.7
+      ],
+      "scale": [
+        1,
+        14.3,
+        4.6
+      ],
+      "tag": "wall"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        82.3,
+        -0.8500000000000001,
+        10.5
+      ],
+      "scale": [
+        1,
+        14.3,
+        9
+      ],
+      "tag": "wall"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        82.3,
+        3.9,
+        3.8
+      ],
+      "scale": [
+        1,
+        4.8,
+        4.4
+      ],
+      "tag": "gate_door"
+    },
+    {
+      "asset": "gate",
+      "pos": [
+        83.5,
+        1.5,
+        3.8
+      ],
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        8,
+        6.6,
+        8
+      ],
+      "collider": "none",
+      "tag": "gate"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        82.3,
+        3.9,
+        1.1999999999999997
+      ],
+      "scale": [
+        0.8000000000000114,
+        4.8,
+        0.7999999999999999
+      ],
+      "tag": "gate_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        82.3,
+        3.9,
+        6.4
+      ],
+      "scale": [
+        0.8000000000000114,
+        4.8,
+        0.8000000000000007
+      ],
+      "tag": "gate_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        84.7,
+        3.9,
+        1.1999999999999997
+      ],
+      "scale": [
+        0.8000000000000114,
+        4.8,
+        0.7999999999999999
+      ],
+      "tag": "gate_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        84.7,
+        3.9,
+        6.4
+      ],
+      "scale": [
+        0.8000000000000114,
+        4.8,
+        0.8000000000000007
+      ],
+      "tag": "gate_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        91.5,
+        1.29,
+        3.8000000000000003
+      ],
+      "scale": [
+        15,
+        0.41999999999999993,
+        7.2
+      ],
+      "tag": "bridge_timber"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        91.5,
+        1.95,
+        0.32
+      ],
+      "scale": [
+        15,
+        0.8999999999999999,
+        0.24
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        91.5,
+        1.95,
+        7.28
+      ],
+      "scale": [
+        15,
+        0.8999999999999999,
+        0.2400000000000002
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        103,
+        -3.25,
+        5.05
+      ],
+      "scale": [
+        8,
+        9.5,
+        14.9
+      ],
+      "tag": "trail"
+    },
+    {
+      "asset": "kit_torii",
+      "pos": [
+        99.7,
+        1.5,
+        8.5
+      ],
+      "tag": "torii"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        1.5,
+        -4.7,
+        -8.5
+      ],
+      "rot": [
+        0,
+        -14,
+        0
+      ],
+      "scale": [
+        1.36,
+        0.75,
+        1.32
+      ],
+      "collider": "trimesh"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        72.8,
+        -4.9,
+        -6.7
+      ],
+      "rot": [
+        0,
+        4,
+        0
+      ],
+      "scale": [
+        1.72,
+        0.64,
+        1.32
+      ],
+      "collider": "trimesh"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        94.8,
+        -5.2,
+        -5.1
+      ],
+      "rot": [
+        0,
+        17,
+        0
+      ],
+      "scale": [
+        0.73,
+        0.61,
+        1.32
+      ],
+      "collider": "trimesh"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        -3.5,
+        -11.5,
+        7.4
+      ],
+      "rot": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        0.94,
+        0.43,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        2.6,
+        -11.7,
+        7.7
+      ],
+      "rot": [
+        0,
+        -24,
+        0
+      ],
+      "scale": [
+        1.06,
+        0.48,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        9.5,
+        -11.9,
+        6.9
+      ],
+      "rot": [
+        0,
+        37,
+        0
+      ],
+      "scale": [
+        0.9,
+        0.46,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        25.5,
+        -7.7,
+        10.1
+      ],
+      "rot": [
+        0,
+        28,
+        0
+      ],
+      "scale": [
+        1.12,
+        0.31,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        32.4,
+        -7.35,
+        10.8
+      ],
+      "rot": [
+        0,
+        -23,
+        0
+      ],
+      "scale": [
+        1.18,
+        0.3,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        38.3,
+        -11.5,
+        8.8
+      ],
+      "rot": [
+        0,
+        42,
+        0
+      ],
+      "scale": [
+        1,
+        0.42,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        37.8,
+        -10.7,
+        -21.2
+      ],
+      "rot": [
+        0,
+        31,
+        0
+      ],
+      "scale": [
+        1.08,
+        0.43,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        57.8,
+        -10.7,
+        -17.3
+      ],
+      "rot": [
+        0,
+        26,
+        0
+      ],
+      "scale": [
+        1.1,
+        0.46,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        58.9,
+        -10.6,
+        14.8
+      ],
+      "rot": [
+        0,
+        26,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.48,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        67.3,
+        -5.85,
+        15.7
+      ],
+      "rot": [
+        0,
+        -28,
+        0
+      ],
+      "scale": [
+        1.1,
+        0.3,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        75.1,
+        -6.2,
+        15.8
+      ],
+      "rot": [
+        0,
+        16,
+        0
+      ],
+      "scale": [
+        1.24,
+        0.31,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        83,
+        -10.8,
+        14.6
+      ],
+      "rot": [
+        0,
+        -28,
+        0
+      ],
+      "scale": [
+        1,
+        0.47,
+        1.32
+      ],
+      "collider": "none"
+    },
+    {
+      "asset": "kit_rock_mass",
+      "pos": [
+        103.2,
+        -10.6,
+        12.8
+      ],
+      "rot": [
+        0,
+        -23,
+        0
+      ],
+      "scale": [
+        1.13,
+        0.49,
+        1.32
+      ],
+      "collider": "none"
+    }
+  ]
+}

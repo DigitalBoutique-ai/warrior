@@ -310,7 +310,9 @@ export class Shell {
     if (!this.chaptersOpen) return;
     const stops = [...this.chapterList.querySelectorAll<HTMLButtonElement>('button'), need<HTMLButtonElement>('chapters-back')];
     const at = stops.indexOf(document.activeElement as HTMLButtonElement);
-    stops[Math.max(0, Math.min(stops.length - 1, at < 0 ? 0 : at + by))]?.focus({ preventScroll: true });
+    const next = stops[Math.max(0, Math.min(stops.length - 1, at < 0 ? 0 : at + by))];
+    next?.focus({ preventScroll: true });
+    next?.scrollIntoView({ block: 'nearest' });
   }
 
   /** Press whatever the list has in focus (a pad's A): a chapter, or Back. */

@@ -6,6 +6,10 @@ is the standing preamble. Before you touch anything, read [`SPEC.md`](SPEC.md) (
 [`PHASE-0-DECISIONS.md`](PHASE-0-DECISIONS.md) (why). When this brief conflicts with a decision
 entry, the decision wins and this brief has a bug: file it, don't work around it.
 
+D-033 defines the current campaign and its checks in [SPEC §5](SPEC.md#5-campaign-order-and-chapter-selection-q5-d-033)
+and the [continuous journey plan](CONTINUOUS-JOURNEY-PLAN.md). Normal Play joins
+several area files. Chapters preserves the original selection and progression.
+
 Every rule below says **what enforces it**. *Unenforced* means only your attention stands behind
 it. Treat those rules as the ones most likely to be broken, and the ones a reviewer checks first.
 
@@ -46,7 +50,7 @@ Excluded outright: game-engine GUIs, asset stores, multiplayer, any backend (SPE
 | budget | limit | enforced by |
 |---|---|---|
 | nav bot time | ≤ **12 s × segments** (segments = checkpoints + 1) | harness `nav` |
-| chapter length, ch 2+ | 5 ± 1 segments | lint `CHAPTER_LENGTH` |
+| chapter length warning, ch 2–4 | 5 ± 1 segments | lint `CHAPTER_LENGTH` |
 | chapter 1 length | **not fixed** until the vertical slice measures the teach rate | lint warns `CHAPTER_LENGTH_PENDING` |
 | level JSON | 120 KB | lint `SIZE` |
 | level completable | bot reaches goal, waypoints in order, every declared move done | harness `nav` |
@@ -80,10 +84,12 @@ Levels are data, not code. You write `levels/<id>.json` against `levels/level.sc
    `NO_PATROL_PATH`, `NO_PATROL_SIZE`). Every hazard carries exactly the one form that kills, or it is
    rejected (`NO_KILL_VOLUME`, D-008): fall = a plane `y`; water = a plane `y` OR a volume
    `pos`+`size`; spike, crush = a volume `pos`+`size`. One fall plane per level.
-6. **One level file = one chapter.** Declare `moves_allowed`: it must equal your chapter's set from
-   SPEC §5 exactly (`MOVES_ALLOWED`; you cannot widen it), and every `via` must be in it
-   (`CHAPTER_MOVE`). ch1 ground, jump, climb · ch2 + wall, double · ch3 + platform, dash ·
-   ch4 + dashjump. The gym (ch0) has all eight.
+6. **One level file per area.** Declare `moves_allowed` to match the indexed chapter set in
+   SPEC §5 (`MOVES_ALLOWED`). Every `via` must belong to it (`CHAPTER_MOVE`). Chapter 1 allows
+   ground and jump. Chapter 2 adds wall, double and climb, Chapter 3 adds platform and dash, and
+   Chapter 4 adds dashjump. The gym (ch0) and chapters above 4 allow all eight. Normal Play order
+   comes from `src/systems/progression.ts`. Keep each alternate route covered by a harness
+   fixture alongside the level’s one `critical_path` (D-032, D-033).
 7. **No `par_time`, `score` or `rank`.** The schema rejects them. That absence is the no-score rule.
 8. **Colliders are `trimesh`.** `box` is gone from the enum because the capsule sinks through it.
 9. **Asset names are `lower_snake_case`** (`assetRef` pattern) and must exist in

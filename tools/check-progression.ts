@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-// check:progression — the chapter-order rule (D-014 fix 3), run under Node with no browser.
-// Tests the REAL function the game and REACHABLE use (src/systems/progression.ts), on synthetic level
-// lists (so the multi-chapter paths are exercised before a second chapter exists) and on levels/ itself.
+// check:progression — campaign travel and D-014's original chapter-order rule, run under Node with no browser.
+// Tests the runtime order (src/systems/progression.ts) on synthetic lists and on levels/ itself.
 //
 //   npm run check:progression      exit 0 every property holds · 1 a property failed
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chapterChain, entryLevel, nextLevel, JOURNEY_ENTRY_ID, type LevelRef } from '../src/systems/progression.ts';
+import { campaignChain, campaignNext, chapterChain, entryLevel, nextLevel, JOURNEY_ENTRY_ID, WATCHTOWER_ID, type LevelRef } from '../src/systems/progression.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fails: string[] = [];
@@ -43,21 +42,41 @@ ok('duplicate chapter: the chain misses one (REACHABLE fails on this)', chapterC
 
 const slice = L(JOURNEY_ENTRY_ID, 6);
 const withSlice = [...four, slice];
-ok('normal Play opens the courtyard-to-shrine journey', entryLevel(withSlice)?.id === JOURNEY_ENTRY_ID);
-ok('the shrine ends that run', nextLevel(withSlice, slice) === null);
+ok('normal Play opens at the courtyard-to-shrine journey', entryLevel(withSlice)?.id === JOURNEY_ENTRY_ID);
+ok('Cedar Shrine ends a standalone chapter', nextLevel(withSlice, slice) === null);
 ok('the legacy run ends on its own last chapter', nextLevel(withSlice, L('04-d', 4)) === null);
 
-// the real levels/: every chapter >= 1 level is on the chain a player walks
+// The shipped campaign intentionally puts Watchtower between Drifting Stones and Summit,
+// while Chapter Select preserves the original numbered order and standalone additions.
 const real = readdirSync(join(ROOT, 'levels'))
   .filter((f) => /^[0-9].*\.json$/.test(f))
   .map((f) => JSON.parse(readFileSync(join(ROOT, 'levels', f), 'utf8')) as LevelRef)
   .map((l) => L(l.id, l.chapter));
-const chain = chapterChain(real);
-const legacy = chapterChain(real.filter((l) => l.id !== JOURNEY_ENTRY_ID));
-const missed = real.filter((l) => l.chapter >= 1 && ![...chain, ...legacy].some((c) => c.id === l.id));
-ok('levels/: both playable starts cover every chapter', missed.length === 0, `unreachable: ${ids(missed)}`);
+const expectedCampaign = [
+  '06-cedar-shrine', '01-lower-stair', '02-cliff-seam', '03-drifting-stones', '07-watchtower-ridge', '04-summit-ridge',
+];
+const expectedLegacy = ['01-lower-stair', '02-cliff-seam', '03-drifting-stones', '04-summit-ridge', '05-courtyard'];
+const campaign = campaignChain([...real].reverse());
+const legacy = chapterChain(real.filter(({ id }) => id !== JOURNEY_ENTRY_ID));
+ok('levels/: the whole campaign follows the intended narrative order',
+  ids(campaign) === expectedCampaign.join(' > '), ids(campaign));
+ok('levels/: normal Play begins the campaign at its first area', entryLevel(real)?.id === expectedCampaign[0]);
+for (const [i, id] of expectedCampaign.entries()) {
+  const level = real.find((l) => l.id === id);
+  const want = expectedCampaign[i + 1] ?? null;
+  const next = level ? campaignNext(real, level)?.id ?? null : null;
+  ok(want ? `campaign handoff ${id} -> ${want}` : `campaign ends at ${id}`, !!level && next === want, `next: ${next}`);
+}
+ok('levels/: the original chapter-select order is unchanged', ids(legacy) === expectedLegacy.join(' > '), ids(legacy));
+const watchtower = real.find((l) => l.id === WATCHTOWER_ID);
+ok('Watchtower ends when played as a standalone chapter', !!watchtower && nextLevel(real, watchtower) === null);
+const historicalCourtyard = real.find((l) => l.id === '05-courtyard');
+ok('the historical courtyard ends the legacy run and is not a campaign area', !!historicalCourtyard &&
+  nextLevel(real, historicalCourtyard) === null && campaignNext(real, historicalCourtyard) === null);
+const missed = real.filter((l) => l.chapter >= 1 && ![...campaign, ...legacy].some((c) => c.id === l.id));
+ok('levels/: the campaign and original chapters cover every playable level', missed.length === 0, `unreachable: ${ids(missed)}`);
 
-console.log(`levels/ opening: ${ids(chain)}; original chapters: ${ids(legacy)}`);
+console.log(`levels/ campaign: ${ids(campaign)}; original chapters: ${ids(legacy)}`);
 if (fails.length) {
   for (const f of fails) console.log(`FAIL  ${f}`);
   console.log(`PROGRESSION FAIL  ${fails.length}/${checks}`);

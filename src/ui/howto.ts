@@ -69,16 +69,16 @@ const MOVE_TEXT: Readonly<Record<string, { name: string; line: string; more?: st
 };
 
 const RULES = {
-  goal: 'In the opening route, clear the courtyard to open the gate, follow the timber bridges, then take either path to the shrine. The older chapters end at their last torii.',
+  goal: 'Clear the courtyard, then cross the timber bridges to Cedar Shrine. From Play, the exit of each area leads to the next until you reach the summit. Chapters lets you start at a specific area.',
   read: 'The vermilion torii show where to go. A crow lifting off shows when: its flight is timed to a sliding stone.',
   checkpoint: 'Every torii you pass is a checkpoint: from then on, that is where you return.',
   fall: 'Fall off the path, or be caught by a sliding stone, and you stand at the furthest torii you reached {delay} later. Nothing else is taken from you.',
   // D-023: the fight. Its first line is MOVE_TEXT.fight, the one the game shows at a chapter's first swordsman
   // (D-025), so the sword's key is still read from the binding table.
   fight: 'Swordsmen guard the path.',
-  detailedFight: 'In the opening courtyard, hold {kneel} under a sweeping cut. Move clear of an overhead cut. Jump with {jump}, then use {kick} while airborne.',
+  detailedFight: 'In campaign fights, hold {kneel} under a sweeping cut. Move clear of an overhead cut. Jump with {jump}, then use {kick} while airborne. These moves also work when you select Cedar Shrine or Watchtower Ridge from Chapters.',
   windup: 'Before a swordsman cuts he draws his blade back. Read it: cut him first, or step out of his reach.',
-  cut: 'If his blade reaches you, you stand at the furthest torii you reached {delay} later, and every swordsman is on his feet again.',
+  cut: 'If his blade reaches you, you return to the last torii you reached {delay} later. At Cedar Shrine and Watchtower Ridge, reaching the torii beyond the gate keeps it clear if you fall.',
   // D-027: said under the touch controls' table only
   also: 'A keyboard or a gamepad works too.',
 };

@@ -353,6 +353,10 @@ Constants section) and `AGENT-BRIEF.md` (stack, budgets, schema rules, lane isol
 list of things agents may never do).
 **Test:** describe the game in 20 seconds. If you can't, it isn't scoped.
 
+> **Warrior campaign update.** D-033 gives the current route and first-clear target in
+> [SPEC §4–5](SPEC.md#4-win-condition-and-session-length-q4-d-033). The sprint arithmetic
+> below records the original scope.
+
 > **[SUPERSEDED — PHASE-0-DECISIONS Q4]** **Session length is a content budget, not a minute target.** The 15–25 min
 > figure above is retired; do not scope toward it. The sprint is **4 chapters × 5 segments = 20
 > segments**. At 25–35 s per segment for a first-time player (Q3), that is **8–12 minutes**.
