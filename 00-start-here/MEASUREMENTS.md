@@ -2679,3 +2679,48 @@ The first stone from the torii he respawns at (T2, x 52), 1920x1080, the harness
 `tools/harness/frame-hashes.ts`, this branch against origin/main's source (7fae5e2), same machine. After the shared builders took their optional parameters and before the look was tuned: 25 values differ, 24 of them chapter 4's, the 25th chapter 1's cam3 (main c7b29bc6, branch 881620c4: B-115's pixel). On the final source: 24 values, all chapter 4's. The gym and chapters 2, 3 and 5 are identical in both runs.
 
 fal: $0.00 spent of $1.00 allowed. The ledger stands at $15.1968 of $20.00.
+
+## 3D cliff walls (2026-11-29, D-031)
+
+The D-021 paint coverage test is historical. The near cliff is now one opaque mesh in the ink
+pass. Its main faces and ledges come from the existing rock collider transforms and triangles.
+The former floating ink lines are omitted from the draw mesh at a local XZ span under 0.14 u,
+above their maximum authored width of 0.126 u. Collision data is untouched.
+
+- Lower ledges keep paper tops at the existing 6 u above base and normal.y >= 0.9. Upper tops
+  use stone-mid and undersides use ink-deep. Side values interpolate from wash-mid to wash-light
+  towards a fixed upper-left light direction (-0.65, 0.75, 0.55), normalized.
+- World-space side shading combines weathering grain (1.8 horizontal and 0.55 vertical samples/u)
+  and flecks (3.2/u). Bedding starts at 0.75 bands/u, warped by grain/fleck weights 0.85/0.22.
+  Seams use a 0.07 phase half-width with derivative antialiasing and fade across derivative
+  widths 0.12–0.36. Weathering ramps from 0.52 to 0.84, with cleft/fleck strengths 0.82/0.18
+  and bedding strength 0.38. Horizontal faces stay clean (normal.y blend 0.60–0.90).
+- Deeper ridges use seven-sided rings at 0, 0.44, 0.78 and 1 of their varied height.
+  The back row's radius starts at 0.58 of the mass width, with 3.6 u depth radius and a
+  0.60 u heel behind the mass. Ring taper, jitter and lean vary deterministically per
+  placement. Heights span 1.05–1.90 times the existing mass, or 0.86–1.20 on the summit.
+  These are render-only art values reviewed in six harness views per chapter and in the follow rig.
+
+Scene budgets, Darwin Chromium 158 SwiftShader, same counters trace and six poses as the
+previous ratchet. The draw call peak decreases in every changed chapter. Tier-1 ceilings
+stay at 300 calls and 500,000 triangles.
+
+| Level | Calls, old limit → measured | Triangles, old limit → measured |
+|---|---:|---:|
+| 01-lower-stair | 137 → 127 | 331,496 → 335,842 |
+| 02-cliff-seam | 80 → 70 | 171,290 → 176,946 |
+| 03-drifting-stones | 80 → 70 | 171,044 → 177,640 |
+| 04-summit-ridge | 106 → 72 | 192,226 → 191,714 |
+
+The post gate compares the ink depth with and without the cliff at each fixed camera. It
+checks for one visible opaque batch and keeps the 4% minimum dark-mass share on the cliff's
+depth pixels. The existing 41% paper floor is now judged on the shipped frame.
+
+The gym and courtyard match the pre-change render in all 12 fixed views. The four cliff chapters'
+24 reviewed views were captured as separate Darwin and Linux x86-64 SwiftShader goldens.
+The cross-platform difference is at most 136 of 230,400 pixels in any frame at pixelmatch
+threshold 0.1 (0.059%, below the existing 0.5% visual gate).
+
+Validation: all 13 static checks pass. All six levels passed the updated macOS visual, post,
+and counters stages. REACHABLE passed 69/69, including normal progression through chapters 1–4
+and the courtyard back to the menu. PITCH_ASSIST passed 117/117.

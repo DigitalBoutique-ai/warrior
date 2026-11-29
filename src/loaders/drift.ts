@@ -8,8 +8,8 @@
 //   the brink        the top `brink.depth` u of every face is one dark band, with no paper over it. From behind
 //                    and above, the far side of a gap shows only the top half metre of its face: here that slice
 //                    IS the dark band, so a gap is a dark slot between two papers, and the far top is paper
-//                    starting at a hard edge. Ground he acts on is bare paper edged in dark; rock that is only
-//                    scenery (the painted wall) is brushwork with no edge.
+//                    starting at a hard edge. Ground he acts on is bare paper edged in dark; rock faces below
+//                    the brink carry brushwork. The adjacent cliff is a separate 3D mesh.
 //   rock that floats a box thinner than `minSlab` (the two lintels that force the dash, a crow's perch) hangs in
 //                    the air: it is the dark band all the way down, with a paper top and a dark underside.
 //                    A moving stone (buildDriftStone) is the same slab with a dark keel of rock hanging under it:
@@ -35,7 +35,7 @@ import * as THREE from 'three';
 import { paint, paintMaterial } from '../engine/paint-layer';
 import { ramp, type RampName } from '../engine/palette';
 import { cardAspect, cardPlane, cardTexture } from './backdrop';
-import { Quads, rockLedges, seamCard, type SeamBox, type SeamRock } from './seam';
+import { Quads, seamCard, type SeamBox } from './seam';
 
 type Vec3 = [number, number, number];
 
@@ -59,8 +59,6 @@ export const DRIFT = {
   ink: 0.85,
   /** draw order on the paint layer: before the far field's mist sheets, which are paper over whatever stands in them */
   order: -20,
-  /** the rock wall's ledges within reach, as level ground (seam.ts rockLedges) */
-  ledge: { reach: 6, up: 0.9, step: 'paper-cream' } as { reach: number; up: number; step: RampName },
   /** the mist's heights in this level (chapters 1 and 2: -7 and -3). The lowest landing is y 0. */
   mist: { baseY: -5.5, topY: -1.5 },
   // A moving stone, in the ink pass. Its four sides are the brink's step. top: mist-pale, the one top in the level
@@ -110,7 +108,6 @@ export const DRIFT = {
 export interface RockLook {
   top: RampName; face: RampName; brink: { depth: number; step: RampName }; minSlab: number; under: RampName;
   tile: number; cycle: readonly (readonly [string, boolean])[]; ink: number; order: number;
-  ledge: { reach: number; up: number; step: RampName };
   mist: { baseY: number; topY: number };
   channel: { card: string; beyond: number; over: number; ink: number; order: number };
   adrift: readonly (readonly [string, number, number, number, number, number, number, boolean])[];
@@ -149,11 +146,9 @@ export function buildDriftStone(size: THREE.Vector3): { mesh: THREE.Mesh; dispos
 }
 
 /**
- * Dress a drift level. `boxes`: every unturned box of the level; `rocks`: the rock masses it collides with and
- * does not draw; `travels`: its moving stones' paths; `L`: the look (the drift's own unless another zone passes
- * its own: D-030). Static: built once, never moved.
+ * Dress the unturned boxes and travel channels of a drift level. The summit can supply its own look.
  */
-export function buildDrift(boxes: SeamBox[], rocks: SeamRock[], travels: DriftTravel[], L: RockLook = DRIFT): { root: THREE.Group; dispose(): void } {
+export function buildDrift(boxes: SeamBox[], travels: DriftTravel[], L: RockLook = DRIFT): { root: THREE.Group; dispose(): void } {
   const root = new THREE.Group();
   root.name = 'drift';
   const ink = new Quads();
@@ -212,9 +207,6 @@ export function buildDrift(boxes: SeamBox[], rocks: SeamRock[], travels: DriftTr
       }
     }
   });
-
-  // the rock wall's reachable ledges, as level ground
-  rockLedges(ink, rocks, L.ledge);
 
   const disposables: { dispose(): void }[] = [];
   const inkGeo = ink.geometry();

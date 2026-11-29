@@ -176,7 +176,7 @@ interface HarnessApi {
   levelSources(): Promise<Record<string, string>>;
   /** Harness-only: move the player (PR 4's hazards stage). facingDeg: also turn it (D-023's fight stage). */
   teleportPlayer(pos: Vec3, facingDeg?: number): void;
-  /** D-021: show or hide every level mesh whose name starts with `prefix` (the undrawn rock, the cliff wall). Returns how many. */
+  /** Show or hide every level mesh whose name starts with `prefix`. Returns how many. */
   showMeshes(prefix: string, visible: boolean): number;
   /**
    * D-029: how far each painted card of the level is from its painting's own proportion. For every textured mesh

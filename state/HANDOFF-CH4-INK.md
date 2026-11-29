@@ -1,5 +1,9 @@
 # HANDOFF-CH4-INK (written 2026-11-13 by session `ch4-ink`, for a fresh session with zero memory)
 
+> Historical handoff. D-031 supersedes the near cliff card instructions and the
+> hidden-rock coverage gate. The current wall pass is described in MEASUREMENTS “3D cliff walls”.
+
+
 Written because this session's context was at 75 percent, as `00-start-here/PROMPT-CH4-INK.md` asks. **The look, the
 greybox check, the darwin goldens, the build log and D-030 / OQ-084 / MEASUREMENTS / the backlog rows are built and
 pushed; what is left is the close-out in section 2.** If the session that wrote this finished it too, the last line

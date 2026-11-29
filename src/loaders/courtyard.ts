@@ -1,6 +1,6 @@
 // The courtyard of Tim's painting (D-026): what an ink level whose ambience zone is `courtyard` is drawn as.
 //
-// Chapter 1's look is rock: kit ledges over the boxes, a painted cliff wall, a dry-brushed path. A walled yard has
+// Chapter 1's look is rock: kit ledges over the boxes, a solid cliff wall, a dry-brushed path. A walled yard has
 // none of those, so its boxes are dressed here instead, straight from the level's own placements by their tags:
 //
 //   causeway, yard, landing   a stone floor: paper on top, stone on its faces (ink pass), and over the top the

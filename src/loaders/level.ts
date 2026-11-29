@@ -14,11 +14,11 @@ import { ramp } from '../engine/palette';
 import { RAPIER, type Physics, type Vec3Like } from '../engine/physics';
 import { getLoadedAsset, preloadAssets } from './assets';
 import { buildBackdrop, preloadBackdrop } from './backdrop';
-import { buildCliffWall, type RockMass } from './cliff-wall';
+import { buildCliffWall, CLIFF_ASSET, type RockMass } from './cliff-wall';
 import { COURTYARD, buildCourtyard, preloadCourtyard, type YardBox } from './courtyard';
 import { DRIFT, buildDrift, buildDriftStone, type DriftTravel } from './drift';
 import { buildPathWash, type WalkTop } from './path-wash';
-import { SEAM, buildSeam, preloadSeam, type SeamBox, type SeamRock } from './seam';
+import { SEAM, buildSeam, preloadSeam, type SeamBox } from './seam';
 import { SUMMIT, buildSummit } from './summit';
 import { preloadCharacter } from './character';
 import { CHARACTER } from '../entities/character-model';
@@ -179,12 +179,7 @@ export const INK = {
   patroller: 'kit_slide_stone',
   crow: 'kit_crow',
   background: 'paper-cream',
-  // D-021 (B-46): collides exactly as placed and is NOT drawn. The painted cliff wall (cliff-wall.ts) is
-  // built from these same placements and stands in front of them.
-  collideOnly: ['kit_rock_mass'],
 } as const;
-/** Name prefix of the hidden mesh an undrawn collider keeps (D-021). */
-export const UNDRAWN = 'undrawn:';
 /** Name prefix of a moving platform's mesh in an ink level, whatever it is drawn as (D-029). */
 export const PLATFORM_MESH = 'platform:';
 const isInk = (data: Pick<LevelData, 'palette'>): boolean => data.palette === INK.palette;
@@ -508,7 +503,6 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
   const summitLook = ink && data.lighting?.ambienceZone === SUMMIT.zone;
   const rockLook = seamLook || driftLook || summitLook; // any of the three: every unturned box is drawn as rock, by its own loader
   const seamBoxes: SeamBox[] = [];
-  const seamRocks: SeamRock[] = [];
   // a kit mesh drawn in place of a hazard cube (INK): same pose and scale, so `size` stays the volume
   const inkMesh = (name: string): THREE.Mesh => {
     const part = getLoadedAsset(name)?.parts[0];
@@ -528,7 +522,7 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
   // kept so it can be switched off while the gate stands open. Greybox: its box is drawn while it collides.
   const doors: { collider: Collider; mesh: THREE.Mesh | null }[] = [];
   let gatePrev = 0, gateCurr = 0;
-  const rockMasses: RockMass[] = []; // D-021: ink levels' undrawn rock, for the painted wall
+  const rockMasses: RockMass[] = []; // solid cliff surfaces batched in the ink pass
   const walkTops: WalkTop[] = [];    // D-021: ink levels' box tops, for the path's dry-brush
   // mesh placement: one THREE.Mesh per part (the kit is one part = one draw call) sharing the cached
   // geometry/material, and one trimesh collider built from the asset's own triangles
@@ -536,38 +530,14 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
     const loaded = getLoadedAsset(a.name);
     if (!loaded) throw new Error(`[level] ${where}: asset "${a.name}" not decoded — buildLevel needs await prepareLevel(data) first`);
     const scale = scaleOf(p.scale);
-    const undrawn = ink && (INK.collideOnly as readonly string[]).includes(a.name);
-    if (undrawn) {
-      // where the collision stands, for the painted wall: the soup's own bounds, placed (rotation about y only)
-      const src = loaded.collision.positions;
-      let frontZ = -Infinity, baseY = Infinity, topY = -Infinity, minX = Infinity, maxX = -Infinity;
-      const v = new THREE.Vector3();
-      for (let j = 0; j < src.length; j += 3) {
-        v.set(src[j]! * scale.x, src[j + 1]! * scale.y, src[j + 2]! * scale.z).applyQuaternion(q);
-        frontZ = Math.max(frontZ, v.z + p.pos[2]);
-        baseY = Math.min(baseY, v.y + p.pos[1]);
-        topY = Math.max(topY, v.y + p.pos[1]);
-        minX = Math.min(minX, v.x + p.pos[0]);
-        maxX = Math.max(maxX, v.x + p.pos[0]);
-      }
-      rockMasses.push({ x: p.pos[0], baseY, topY, frontZ, minX, maxX });
-      if (rockLook) seamRocks.push({ positions: src, indices: loaded.collision.indices, matrix: new THREE.Matrix4().compose(new THREE.Vector3(...p.pos), q, scale) });
+    const cliff = ink && a.name === CLIFF_ASSET;
+    if (cliff) {
+      rockMasses.push({
+        ...loaded.collision,
+        matrix: new THREE.Matrix4().compose(new THREE.Vector3(...p.pos), q, scale),
+      });
     }
-    if (undrawn) {
-      // Kept in the scene, never visible in the game: the harness shows it for the frame that tests the ink
-      // pass alone (tools/harness/post.ts), and to ask whether the paint covers it (B-46).
-      for (const part of loaded.drawn) {
-        const mesh = new THREE.Mesh(part.geometry, part.material);
-        mesh.name = `${UNDRAWN}${a.name}`;
-        mesh.userData['sharedAsset'] = true;
-        mesh.position.set(...p.pos);
-        mesh.quaternion.copy(q);
-        mesh.scale.copy(scale);
-        mesh.visible = false;
-        root.add(mesh);
-      }
-    }
-    for (const part of undrawn ? [] : loaded.drawn) { // D-020: what the asset is drawn as (itself, or its skin); collision below is always its own
+    for (const part of cliff ? [] : loaded.drawn) {
       const mesh = new THREE.Mesh(part.geometry, part.material);
       mesh.name = a.name;
       mesh.userData['sharedAsset'] = true; // owned by the asset cache: never dispose with the level
@@ -744,19 +714,18 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
   // D-020: an ink level's far field is painted (paint layer), under root so it leaves with the level
   const backdrop = ink ? buildBackdrop(data.bounds, Math.min(...data.critical_path.map((w) => waypointPos(w)[1])), yardLook ? [] : seamLook ? SEAM.cliffs : driftLook ? DRIFT.cliffs : summitLook ? SUMMIT.cliffs : undefined, driftLook ? DRIFT.mist : summitLook ? SUMMIT.look.mist : undefined, driftLook || summitLook ? 1 : undefined, summitLook ? SUMMIT.far : undefined) : null; // D-029: the drift's far peaks are not squashed; D-030: the summit has its own far field, below him
   if (backdrop) root.add(backdrop.root);
-  // D-021: the near rock is painted too, from the placements that collide and are not drawn
-  const cliffWall = ink && rockMasses.length ? buildCliffWall(rockMasses, driftLook || summitLook, summitLook ? SUMMIT.wall : undefined) : null; // D-029: the drift's wall keeps its paintings' proportion; D-030: the summit's too, and stands lower
-  if (cliffWall) root.add(cliffWall.root);
+  const cliffWall = rockMasses.length ? buildCliffWall(rockMasses, summitLook) : null;
+  if (cliffWall) root.add(cliffWall);
   const pathWash = ink && !yardLook && walkTops.length ? buildPathWash(walkTops) : null; // the yard's floor is flags, not a brushed path
   if (pathWash) root.add(pathWash.root);
   const courtyard = yardLook ? buildCourtyard(yardBoxes, doorBoxes) : null;
   if (courtyard) root.add(courtyard.root);
-  const seam = seamLook ? buildSeam(seamBoxes, seamRocks) : null; // D-028
+  const seam = seamLook ? buildSeam(seamBoxes) : null; // D-028
   if (seam) root.add(seam.root);
-  const drift = driftLook ? buildDrift(seamBoxes, seamRocks, travels) : null; // D-029
+  const drift = driftLook ? buildDrift(seamBoxes, travels) : null; // D-029
   if (drift) root.add(drift.root);
   // D-030: the summit ridge, and the lane of every stone that slides across it
-  const summit = summitLook ? buildSummit(seamBoxes, seamRocks, (data.hazards ?? []).filter((h) => h.type === 'patroller' && h.path && h.size).map((h) => ({ from: h.path![0]!, to: h.path![h.path!.length - 1]!, size: h.size! }))) : null;
+  const summit = summitLook ? buildSummit(seamBoxes, (data.hazards ?? []).filter((h) => h.type === 'patroller' && h.path && h.size).map((h) => ({ from: h.path![0]!, to: h.path![h.path!.length - 1]!, size: h.size! }))) : null;
   if (summit) root.add(summit.root);
 
   return {
@@ -839,7 +808,7 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
       walkMat.dispose();
       for (const m of matCache.values()) m.dispose();
       backdrop?.dispose();
-      cliffWall?.dispose();
+      cliffWall?.material.dispose();
       pathWash?.dispose();
       courtyard?.dispose();
       seam?.dispose();

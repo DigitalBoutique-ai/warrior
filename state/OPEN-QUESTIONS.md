@@ -2160,3 +2160,11 @@ took, each PROVISIONAL. **Nobody has played chapter 4 in this look; every call b
 9. **No fal spend.** The brief allowed $1.00. The ledger stands at $15.1968.
 10. **Not done:** the scene ratchet for chapter 4 (B-126); a phone was not held; the whole playtest (every level, the game stages, the three touch stages) was left to CI, and only chapter 4's per-level suite, `check:teach`, `check:fight` and the lints were run on this machine.
 11. **Self-review, as a player** (the one review the brief asks for), from the six frames and the five-chapter strip. Chapter 4's sky is the emptiest in the game and that reads as height. Each stone's lane is plain before he reaches it. A dash gap is a dark slot, as in chapter 3. **The wall beside the path is now the weakest-looking thing in the whole game**: the same foreshortened cliff cards in chapters 1 to 4, magnified near the camera (B-52, B-117), and on the summit it is also the thing that most contradicts the place.
+
+
+## OQ-085 — 3D cliff art pass (D-031)
+
+The reshape is visual only. Directional facet values and world-space strata are provisional art choices.
+The ridge sits behind the collision masses and avoids creating a new barrier across the path. The
+existing ink palette, mist, path edges and torii stay legible. B-128 remains a separate question
+about sightlines at the end of the summit stone's sweep.
