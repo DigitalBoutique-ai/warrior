@@ -1345,6 +1345,9 @@ implemented_by: 611d70c (the paint layer, the seed ridge and the bare-paper mist
 
 ## D-021 — art pass 2: the near rock is painted cards, the far field ART-GEN's paintings, the figure animated, the path brushed. B-45, B-46, B-47, B-49. DECIDED
 
+**Updated by D-031:** the near cliff now uses solid geometry. The following describes the
+painted wall at the time of this decision.
+
 **Ruled by Tim** (2026-11-10, after PR 31): "the left cliff wall in chapter 1 is still stacked dark slabs and is
 the most game-like thing left in the frame. Merge the art-gen branch and use the painted cliff cards in
 assets/backdrop/gen (cliff_a, cliff_b, cliff_c) as large painted planes standing along the cliff side,
@@ -1842,6 +1845,9 @@ implemented_by: 2df48b3 (the touch source, the controls, the cards, the words, t
 
 ## D-028 — chapter 2 in the ink look: the cliff seam's own boxes drawn as rock, a top read by its lip, and nothing bought. Extends D-020, D-021 and D-026. DECIDED
 
+**Updated by D-031:** the near cliff now uses solid geometry. The following describes the
+painted wall at the time of this decision.
+
 **Ruled by Tim** (2026-11-13, `PROMPT-CH2-INK.md`: "keep going"). "Chapters 2, 3 and 4 are still greybox, and on
 the public site a player walks out of an ink painting into grey boxes at the first chapter change. Give chapter
 2 ... the ink look, to chapter 1's standard or better." The brief fixes: the place ("a seam up a cliff ... ink
@@ -1906,6 +1912,9 @@ more over the path) are behind the painted wall and not drawn. Chapters 3 and 4 
 implemented_by: 5b8ca9e (chapter 2 to ink in the seam zone, the boxes as paper tops, pale faces and a lip, the two face washes, the grazing check's sign), 5af4e4c (the pines under the ledges, the seam's own towers, the rock wall's reachable ledges, face cards laid from each face's top), ffdb1df (the seam's cards under assets:budget, the scene ratchet, darwin goldens), 2754b16 (a seam level draws a box with no collider)
 
 ## D-029 — chapter 3 in the ink look: the drift, read from above; a moving stone drawn in the ink pass; no painting out of proportion. Extends D-028. DECIDED
+
+**Updated by D-031:** the near cliff now uses solid geometry. The following describes the
+painted wall at the time of this decision.
 
 **Ruled by Tim** (2026-11-13, `PROMPT-CH3-INK.md`: "keep going"). "Give chapter 3 ... the ink look by the method
 D-028 built for chapter 2, and fix on the way the two things chapter 2's frames showed weak." The brief fixes: the
@@ -1987,6 +1996,9 @@ implemented_by: 568fab4 (chapter 3 to ink in the drift zone: the brink, the hang
 
 ## D-030 — chapter 4 in the ink look: the summit ridge; the edge of ground by one rule; a lane under what slides; no chapter greybox. Extends D-029. DECIDED
 
+**Updated by D-031:** the near cliff now uses solid geometry. The following describes the
+painted wall at the time of this decision.
+
 **Ruled by Tim** (2026-11-13, `PROMPT-CH4-INK.md`: "keep going"). "Chapter 4 ... is the last greybox chapter. Give it the ink look by the method D-028 and D-029 built. When this merges, a player never leaves the painting." The brief fixes: the place ("thin air, the void on both sides, the far peaks below him now, not above"); "Reuse first"; **the ground edge (B-120), decided by the reviewer**: "ground he looks down on takes the dark band, as chapter 3 does. A top he catches from below takes the paper lip over a dark band, as chapter 2 does. Where one surface is both in the same chapter, the dark band wins"; "Hanging boxes get undersides"; "the first time he meets a thing that moves, the frame he sees before he commits must show it as a separate thing from the ground ... placements do not move"; geometry, colliders, placements, swordsmen, hazards, checkpoints, critical path and nav unchanged; chapters 1, 2, 3, 5 and the gym "byte-identical frames"; "Do not change a gate to pass"; "A check that no level in the game is `greybox` any more except the gym"; fal at most $1.00.
 **Applied by the builder, PROVISIONAL until Tim confirms (OQ-084):** every value of the look, the zone's name, how the edge rule is read from the level's numbers, the lane, the islands, the wall's cap. **Nobody has played it in this look; it has been judged only from frames.**
 
@@ -2010,3 +2022,16 @@ implemented_by: 568fab4 (chapter 3 to ink in the drift zone: the brink, the hang
 **Not done, and where it falls short (OQ-084).** Nobody has played it. **The void is on one side only**: the rock on the wall side collides 10 u over the path and must be drawn (B-125). The follow camera never sees an underside or a root: from behind, the last three boxes still end in a ruled foot over the mist (B-123). The islands are cliff paintings cut by the mist along a level line (B-122). No check in `post` holds the lane (B-124). At the wall end of its sweep the first stone is behind the painted wall for under 0.2 s of each 4 s, and only its lane is in the frame (B-128). The scene ratchet was not lowered (B-126).
 
 implemented_by: a1c8c2f (chapter 4 to ink in the summit zone: the brink on every top, hanging boxes, the lower wall, the far field under his eye, the lane; shared builders by optional parameters), 9281280 (darwin goldens, chapter 4; NO_GREYBOX_CHAPTER)
+
+
+## D-031 — render the near cliff as solid rock. Updates D-021 and the wall portions of D-028 to D-030. PROVISIONAL
+
+Tim, 2026-11-29: “The walls are 2D. Make them 3D. Improve the graphics and make it more realistic.”
+
+Chapters 1–4 draw the placed rock surfaces as one opaque, depth-writing mesh, with textured
+strata, directional face values, light lower ledges and a deeper ridge of solid rock. The summit
+uses a lower ridge profile. Existing collision, traversal and level placements remain the basis
+of the route. Distant scenery remains painted. The stone yard already uses solid wall geometry.
+
+The post harness now verifies depth and dark mass on the actual drawn cliff. The prior requirement
+that flat cards cover hidden rock is superseded. See MEASUREMENTS “3D cliff walls”.

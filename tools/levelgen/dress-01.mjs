@@ -50,8 +50,7 @@ const HERO = [
   { asset: 'lantern', pos: [24.5, 0, 2.8], rot: [0, 100, 0], scale: 2.2 },
   { asset: 'lantern', pos: [47, 5.5, -2.7], rot: [0, 190, 0], scale: 2.2 },
   { asset: 'lantern', pos: [104.5, 9, -2.7], rot: [0, 280, 0], scale: 2.2 },
-  // D-021: the three boulders that sat on top of the rock masses are gone. The masses collide and are not
-  // drawn (the painted cliff wall stands there: src/loaders/cliff-wall.ts), so a boulder on one would float.
+  // The adjacent rock masses and their skyline are dressed by cliff-wall.ts.
   // two cliff stacks far out in the void, feet in the mist (the mist is solid paper below y -7): two different models
   { asset: 'cliff', pos: [30, -9, 62], rot: [0, 35, 0], scale: [14, 24, 14] },
   { asset: 'cliff_b', pos: [92, -9, 78], rot: [0, 160, 0], scale: [18, 30, 17] },

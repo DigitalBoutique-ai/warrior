@@ -129,20 +129,20 @@
       "triangles": 68562
     },
     "01-lower-stair": {
-      "draw_calls": 137,
-      "triangles": 331496
+      "draw_calls": 127,
+      "triangles": 335842
     },
     "02-cliff-seam": {
-      "draw_calls": 80,
-      "triangles": 171290
+      "draw_calls": 70,
+      "triangles": 176946
     },
     "03-drifting-stones": {
-      "draw_calls": 80,
-      "triangles": 171044
+      "draw_calls": 70,
+      "triangles": 177640
     },
     "04-summit-ridge": {
-      "draw_calls": 106,
-      "triangles": 192226
+      "draw_calls": 72,
+      "triangles": 191714
     },
     "05-courtyard": {
       "draw_calls": 54,

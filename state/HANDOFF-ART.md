@@ -1,5 +1,9 @@
 # HANDOFF-ART (written 2026-11-10 ~22:27Z by session art-pass-2, for a fresh session with zero memory)
 
+> Historical handoff. D-031 supersedes the near cliff card instructions and the
+> hidden-rock coverage gate. The current wall pass is described in MEASUREMENTS “3D cliff walls”.
+
+
 ## 1. Branch, PR, and exactly what is left
 - Worktree `/Users/timdevallee/Code/warrior/.claude/worktrees/ch1-assets`, branch `art-pass-2` (off main; head 4f004a4 + this file). PR 31 (art pass 1) and PR 33 (art-gen round 2) are MERGED.
 - **PR #34** `art-pass-2` -> main: OPEN, DRAFT. https://github.com/zthebaron/warrior/pull/34. Tim merges; he asked for ONE PR.

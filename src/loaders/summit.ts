@@ -14,13 +14,12 @@
 //                   Under its whole sweep lies its LANE: dry-brush laid across the path, fixed in the world, where
 //                   every other stroke on the ground runs along it. The stone is a thing on a track, and the track
 //                   is there to be read before he steps onto it, wherever the stone happens to be.
-//   the far field   nothing stands over him but the rock that is really there. The painted wall keeps its front
-//                   rows and loses the tall row behind; no card of it stands taller than `wall.cap`. No towers.
+//   the far field   the solid cliff wall keeps a low skyline. No distant towers.
 //                   The far peaks are small and near, at their paintings' own proportion, standing in the mist as
 //                   islands in a sea of cloud: their heads reach the height of his eye at the start of the chapter
 //                   and are under it from there on. The horizon ring stands lower by the same measure.
 //
-// Reused whole: the seam's two face cards, the wall's cliff paintings and pines, the far peaks' and the mist's
+// Reused whole: the seam's two face cards, the near wall's rock surfaces, the far peaks' and the mist's
 // paintings, the path's dry-brush card (the lane is that card, laid the other way). Nothing was bought.
 //
 // RENDER ONLY. Not one collider is made or changed here. Every number is in MEASUREMENTS.md "D-030 the summit's look".
@@ -31,7 +30,7 @@ import { paint, paintMaterial } from '../engine/paint-layer';
 import { ramp, type RampName } from '../engine/palette';
 import { cardAspect, cardTexture, type BACKDROP, type FarField } from './backdrop';
 import { DRIFT, buildDrift, type RockLook } from './drift';
-import { Quads, type SeamBox, type SeamRock } from './seam';
+import { Quads, type SeamBox } from './seam';
 
 type Vec3 = [number, number, number];
 
@@ -41,7 +40,7 @@ export const SUMMIT = {
   // The rock: the drift's values, the drift's brink on every top (B-120), the drift's tiles of the seam's cards.
   look: {
     top: DRIFT.top, face: DRIFT.face, brink: DRIFT.brink, minSlab: DRIFT.minSlab, under: DRIFT.under,
-    tile: DRIFT.tile, cycle: DRIFT.cycle, ink: DRIFT.ink, order: DRIFT.order, ledge: DRIFT.ledge,
+    tile: DRIFT.tile, cycle: DRIFT.cycle, ink: DRIFT.ink, order: DRIFT.order,
     channel: DRIFT.channel, adriftOrder: DRIFT.adriftOrder,
     // Islands in the cloud, on the void side (the drift's `adrift` columns: card, x, foot y, z, height, yaw, ink,
     // mirrored): cliff paintings standing deep in the mist, so only a head of rock shows over it, and two low
@@ -63,8 +62,6 @@ export const SUMMIT = {
   } as RockLook,
   /** the mid cliffs (backdrop.ts BACKDROP.cliffs): none. No tower stands over the summit */
   cliffs: [] as (typeof BACKDROP.cliffs)[number][],
-  /** the painted wall (cliff-wall.ts): without its tall back row, and no card taller than `cap` u (a mass is 12 u) */
-  wall: { back: false, cap: 18 },
   // The far field. ridgeDrop: the horizon ring stands this much lower: its crest at y 3, under his eye (3.67 at
   // the start). peaks (card, bearing, radius, width, foot y, ink, mirrored): small and near, each at its
   // painting's proportion, 5.1 to 5.6 u tall on a foot just under the mist's top (heads at 3.1 to 3.62): islands in the cloud, on the
@@ -101,11 +98,10 @@ const S = SUMMIT;
 const EPS = 0.01; // u: a top "under" a stone is the one whose height is the stone's foot, within this
 
 /**
- * Dress a summit level. `boxes`: every unturned box of the level; `rocks`: the rock masses it collides with and
- * does not draw; `sweeps`: its sliding stones' paths. Static: built once, never moved.
+ * Dress the summit boxes and sliding-stone lanes. Static: built once, never moved.
  */
-export function buildSummit(boxes: SeamBox[], rocks: SeamRock[], sweeps: SummitSweep[]): { root: THREE.Group; dispose(): void } {
-  const rock = buildDrift(boxes, rocks, [], S.look);
+export function buildSummit(boxes: SeamBox[], sweeps: SummitSweep[]): { root: THREE.Group; dispose(): void } {
+  const rock = buildDrift(boxes, [], S.look);
   const root = rock.root;
   root.name = 'summit';
   const disposables: { dispose(): void }[] = [];

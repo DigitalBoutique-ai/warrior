@@ -16,7 +16,7 @@
 //                    climbs), one for those that run ALONG it. Laid in world coordinates, so the strokes carry
 //                    on from one box to the next, and under the lip only: nothing is painted on a hold.
 //
-// The painted cliff wall, the path's dry-brush and the far field are chapter 1's own (cliff-wall.ts, path-wash.ts,
+// The solid cliff wall, the path's dry-brush and the far field are shared (cliff-wall.ts, path-wash.ts,
 // backdrop.ts), built from this level's rock and tops by the same code.
 //
 // RENDER ONLY. Not one collider is made or changed here: every box collides exactly as src/loaders/level.ts
@@ -51,10 +51,6 @@ export const SEAM = {
   along: { card: 'seam_face_b', metres: [9, 9], ink: 0.8 },
   /** draw order on the paint layer: before the far field's mist sheets (0 up), which are paper over whatever stands in them */
   order: -20,
-  // The rock wall beside the path collides and is not drawn (D-021); a painted wall stands there. Its slabs
-  // have ledges a player can stand on. Those within `reach` u of a mass's base (the two lowest: 1.2 and 3.8 u
-  // over the path) are drawn, in the ink pass, as what they are: level ground in the top's own paper.
-  ledge: { reach: 6, up: 0.9, step: 'paper-cream' },
   // A pine under the void-side corner of every top that is caught from below: a box at the path's void edge whose
   // face rises `rise` u or more over the ground before it. inset: u past the face; the card stands ACROSS the
   // path, facing the way he comes, and grows out of the rock face over the void (root: where the pine roots in
@@ -89,7 +85,6 @@ export const SEAM = {
 /** A collision box of the level, by its corners. */
 export interface SeamBox { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
 /** A rock mass the level collides with and does not draw: its collision triangles and where they stand. */
-export interface SeamRock { positions: ArrayLike<number>; indices: ArrayLike<number>; matrix: THREE.Matrix4 }
 
 const URLS = import.meta.glob<string>('../../assets/seam/*.png', { query: '?url', import: 'default', eager: true });
 const textures = new Map<string, THREE.Texture>();
@@ -157,31 +152,8 @@ export class Quads {
   }
 }
 
-/**
- * The rock wall's ledges a player can reach, as level ground in the ink pass: every triangle of the undrawn rock
- * that faces up (`up`: its normal's y) and stands within `reach` u of its mass's base. Shared with drift.ts.
- */
-export function rockLedges(ink: Quads, rocks: SeamRock[], ledge: { reach: number; up: number; step: RampName }): void {
-  const cLedge = col(ledge.step);
-  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), n = new THREE.Vector3();
-  for (const r of rocks) {
-    let base = Infinity;
-    for (let j = 1; j < r.positions.length; j += 3) base = Math.min(base, va.set(r.positions[j - 1]!, r.positions[j]!, r.positions[j + 1]!).applyMatrix4(r.matrix).y);
-    const at = (i: number, out: THREE.Vector3): THREE.Vector3 => out.set(r.positions[i * 3]!, r.positions[i * 3 + 1]!, r.positions[i * 3 + 2]!).applyMatrix4(r.matrix);
-    for (let t = 0; t < r.indices.length; t += 3) {
-      at(r.indices[t]!, va); at(r.indices[t + 1]!, vb); at(r.indices[t + 2]!, vc);
-      n.subVectors(vb, va).cross(vc.clone().sub(va));
-      if (n.y / n.length() < ledge.up || Math.max(va.y, vb.y, vc.y) > base + ledge.reach) continue;
-      ink.tri(va.toArray() as Vec3, vb.toArray() as Vec3, vc.toArray() as Vec3, cLedge);
-    }
-  }
-}
-
-/**
- * Dress a seam level. `boxes`: every unturned collision box of the level; `rocks`: the rock masses it collides
- * with and does not draw. Static: built once, never moved.
- */
-export function buildSeam(boxes: SeamBox[], rocks: SeamRock[]): { root: THREE.Group; dispose(): void } {
+/** Dress a seam level's unturned boxes. The cliff wall is built separately. */
+export function buildSeam(boxes: SeamBox[]): { root: THREE.Group; dispose(): void } {
   const S = SEAM;
   const root = new THREE.Group();
   root.name = 'seam';
@@ -211,9 +183,6 @@ export function buildSeam(boxes: SeamBox[], rocks: SeamRock[]): { root: THREE.Gr
       f.wash.wash(...band(y0, yUnder), (p) => [f.u(p) / f.metres[0], 1 - (yUnder - p[1]) / f.metres[1]]);
     }
   }
-
-  // the rock wall's reachable ledges, as level ground
-  rockLedges(ink, rocks, S.ledge);
 
   // a pine under the void-side corner of every top caught from below
   const slabs = boxes.filter((b) => b.y1 - b.y0 >= S.minSlab).sort((a, b) => a.x0 - b.x0);
