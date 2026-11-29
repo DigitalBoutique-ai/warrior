@@ -4,6 +4,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, Page } from '@playwright/test';
+import type { CrowSwoopSnapshot } from '../../src/systems/crow-swoop.ts';
 
 /** Per-level browser stages, in run order (run.mjs). merge-reports.mjs requires every one of them per level. */
 export const BROWSER_STAGES = ['nav', 'phase-sweep', 'replay', 'chaos', 'hazards', 'counters', 'assets', 'accent', 'visual', 'post', 'camera-room'];
@@ -109,6 +110,8 @@ export interface Foe {
   hits: number;
 }
 
+export type CrowProbe = CrowSwoopSnapshot & { stumble: number };
+
 export interface Snapshot {
   tick: number;
   frame: number;
@@ -121,6 +124,7 @@ export interface Snapshot {
   platforms: { id: string; pos: Vec3 }[];
   hazards: { index: number; type: string; pos: Vec3 }[];
   crows: { index: number; airborne: boolean; pos: Vec3 }[];
+  crowSwoop: CrowProbe | null;
   checkpoints: number[];
   deaths: number;
   lastDeath: Vec3 | null;
@@ -130,6 +134,7 @@ export interface Snapshot {
   /** seconds into the warrior's slash, or null; and how many slashes have started */
   slash: number | null;
   slashes: number;
+  kneeling: boolean;
   /** D-026: the level's gate, 0 shut to 1 open; null on a level with no gate */
   gate: number | null;
 }

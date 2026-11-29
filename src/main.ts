@@ -18,6 +18,7 @@ import { LandingMark } from './entities/landing-mark';
 import { Instrument, type InstrumentReport } from './systems/instrument';
 import { campaignChain, campaignNext, entryLevel, JOURNEY_ENTRY_ID, nextLevel, WATCHTOWER_ID, type LevelRef } from './systems/progression';
 import { FightDirector } from './systems/fight-director';
+import { CROW_SWOOP, type CrowSwoopSnapshot } from './systems/crow-swoop';
 import { FIGHT_REPLAY_KEY, JourneyHud } from './ui/journey-hud';
 import { buildLevel, bundledLevelSources, fetchLevelFresh, levelIndex, loadLevel, parseLevel, prepareLevel, MANIFEST, type LevelData, type LevelInstance, type PreparedLevel, type Vec3 } from './loaders/level';
 import { ACCENT_CANDIDATES, ACCENT_HEX, configureAssetLoaders, getAccent, getKtx2Support, getLoadedAsset, preloadAssets, setAccent, switchAccent, type Ktx2Support } from './loaders/assets';
@@ -79,6 +80,8 @@ export interface FightReplaySnapshot {
   progress: number;
 }
 
+type CrowProbe = CrowSwoopSnapshot & { stumble: number };
+
 interface CampaignSnapshot {
   active: boolean;
   travels: number;
@@ -107,6 +110,7 @@ export interface HarnessSnapshot {
   kickTime: number | null;
   kicks: number;
   fightReplay: FightReplaySnapshot;
+  crowSwoop: CrowProbe | null;
   campaign: CampaignSnapshot;
   /** D-026: the level's gate, 0 shut to 1 open; null on a level with no gate */
   gate: number | null;
@@ -255,6 +259,7 @@ export interface TouchProbeSnapshot {
   kickTime: number | null;
   kicks: number;
   fightReplay: FightReplaySnapshot;
+  crowSwoop: CrowProbe | null;
   campaign: CampaignSnapshot;
   enemies: SwordsmanSnapshot[];
   deaths: number;
@@ -412,6 +417,15 @@ async function boot(): Promise<void> {
   const isJourney = (): boolean => level?.data.id === JOURNEY_ENTRY_ID;
   const hasFightCheckpoint = (): boolean => isJourney() || level?.data.id === WATCHTOWER_ID;
   const hasDetailedFight = (): boolean => hasFightCheckpoint() || (campaignActive && !!enemies);
+  let crowStumbleTicks = 0;
+  const resetCrowSwoop = (): void => {
+    level?.flock?.swoop.reset(areaTime());
+    crowStumbleTicks = 0;
+  };
+  const crowProbe = (): CrowProbe | null => {
+    const swoop = level?.flock?.swoop;
+    return swoop ? { ...swoop.snapshot(), stumble: crowStumbleTicks } : null;
+  };
   let gateClearSaved = false;
   let gateEndX = Infinity;
   const beyondFightGate = (x: number): boolean => hasFightCheckpoint() && !!level?.doors && x > gateEndX;
@@ -550,7 +564,7 @@ async function boot(): Promise<void> {
     enemies?.dispose();
     enemies = incomingEnemies;
     if (enemies) renderer.scene.add(enemies.root);
-    director.setActors(player.mesh, hasDetailedFight() ? enemies?.root ?? null : null);
+    director.setActors(player.mesh, hasDetailedFight() ? enemies?.root ?? null : null, level.flock?.root);
     gateClearSaved = false;
     gateEndX = Math.max(-Infinity, ...data.geometry.flatMap((g) => {
       if (g.tag !== GATE.doorTag) return [];
@@ -577,6 +591,7 @@ async function boot(): Promise<void> {
     }
     areaStartTick = worldTick;
     areaStartDeaths = deaths;
+    resetCrowSwoop();
     deathTicksLeft = 0;
     checkpointLog = [];
     instrument = INSTRUMENT ? new Instrument(data, GAME_RULES.checkpointRadius) : null;
@@ -704,6 +719,7 @@ async function boot(): Promise<void> {
     deathByCut = cut;
     lastDeath = [f.x, f.y, f.z];
     player?.cancelCombat();
+    resetCrowSwoop();
     if (teach) {
       teach.died([f.x, f.y, f.z], cut, foesNow()); // D-025: a miss at the place it happened; reads, writes nothing
       showTeach(null);
@@ -804,6 +820,7 @@ async function boot(): Promise<void> {
       if (--deathTicksLeft <= 0) {
         const [x, y, z] = respawn.pos;
         player.teleport({ x, y, z }, respawn.facing * DEG2RAD);
+        resetCrowSwoop();
         // In gated fights, reaching the torii beyond the gate makes the clear survive a fall.
         if (!gateClearSaved) enemies?.reset();
         gateTick(dt, true);
@@ -818,6 +835,10 @@ async function boot(): Promise<void> {
     profiler.begin('gameplay');
     let frame = input.sample(camRig.yaw, !tools.freeCamActive);
     if (!hasDetailedFight() && (frame.kneel || frame.kick)) frame = { ...frame, kneel: false, kick: false };
+    if (crowStumbleTicks > 0) {
+      crowStumbleTicks--;
+      frame = { ...frame, sprint: false, slash: false, kick: false };
+    }
     inputTicks++;
     level.fixedUpdate(areaTime(), dt);
     player.fixedUpdate(dt, frame);
@@ -834,6 +855,18 @@ async function boot(): Promise<void> {
     // to die, nothing else happens on contact). Only from `play`, as every rule transition is.
     const fight = enemies ? enemies.fixedUpdate(dt, warriorView(player, state.is('play'))) : NO_FIGHT;
     if (state.is('play') && fight.some((e) => e.kind === 'cut')) die(player.feet(tmpFeet), true);
+    if (state.is('play') && level.flock) {
+      const f = player.feet(tmpFeet);
+      const victim = enemies && !enemies.allDown()
+        ? { x: f.x, y: f.y, z: f.z, facing: player.facing, grounded: player.grounded, kneeling: player.kneeling }
+        : null;
+      if (level.flock.swoop.step(areaTime(), victim) === 'hit') {
+        player.cancelCombat();
+        player.vel.x *= 0.55;
+        player.vel.z *= 0.55;
+        crowStumbleTicks = Math.round(CROW_SWOOP.interruptionSec * LOOP_CONFIG.fixedHz);
+      }
+    }
     gateTick(dt); // D-026: after the fight's tick, before the goal is asked
     rulesTick();
     tap?.afterTick(player, checkpointLog.length, fight, gateShare); // D-022: reads the tick, writes nothing
@@ -910,7 +943,10 @@ async function boot(): Promise<void> {
 
     profiler.begin('render');
     if (!skipRender) {
-      if (hasDetailedFight() && !cameraOverride && !tools.freeCamActive && !pendingTravel()) director.capture(worldTick, !!foe);
+      if (hasDetailedFight() && !cameraOverride && !tools.freeCamActive && !pendingTravel()) {
+        const crowPhase = level?.flock?.swoop.phase;
+        director.capture(worldTick, !!foe || crowPhase === 'warning' || crowPhase === 'dive');
+      }
       renderer.render();
       paintLayer.render();
       drawJourneyHud(foe);
@@ -1066,7 +1102,18 @@ async function boot(): Promise<void> {
       const instruction = foe?.mode === 'windup'
         ? foe.style === 'sweep' ? 'A sweeping cut is coming. Kneel.' : 'An overhead cut is coming. Move clear.'
         : level?.doors ? 'Defeat the swordsmen to open the far gate.' : 'Defeat the swordsmen guarding the trail.';
-      journeyHud.draw({ shown, title: isJourney() ? 'Courtyard' : areaTitle, instruction, controls, replayReady, hands });
+      const crow = level?.flock?.swoop;
+      const warned = crow?.phase === 'warning' || crow?.phase === 'dive';
+      const struck = crow?.phase === 'recover' && crow.lastResult === 'hit';
+      const crowAdvice = foe?.mode === 'windup' && foe.style === 'down'
+        ? 'Move clear of the dive and overhead cut.'
+        : 'Kneel or move aside.';
+      journeyHud.draw({
+        shown,
+        title: warned ? 'Crow diving' : isJourney() ? 'Courtyard' : areaTitle,
+        instruction: warned ? crowAdvice : struck ? 'A crow staggered you.' : instruction,
+        controls, replayReady, hands,
+      });
     } else if (campaignActive && state.is('results')) {
       journeyHud.draw({ shown, title: areaTitle, instruction: 'The journey is complete.', replayReady, hands });
     } else if (watchtower && state.is('play')) {
@@ -1376,6 +1423,7 @@ async function boot(): Promise<void> {
       kickTime: player?.kickTime ?? null,
       kicks: player?.kickCount ?? 0,
       fightReplay: fightReplaySnapshot(),
+      crowSwoop: crowProbe(),
       campaign: campaignSnapshot(),
       gate: level?.doors ? gateShare : null,
     });
@@ -1411,10 +1459,11 @@ async function boot(): Promise<void> {
       respawnAt: (pos, facing, tick) => {
         if (!level || !player) return snapshot();
         leaveTravelExit();
-        director.setActors(player.mesh, hasDetailedFight() ? enemies?.root ?? null : null);
+        director.setActors(player.mesh, hasDetailedFight() ? enemies?.root ?? null : null, level.flock?.root);
         if (state.is('results') || state.is('menu')) state.transition('loading');
         if (state.is('loading') || state.is('death') || state.is('pause')) state.transition('play');
         worldTick = areaStartTick + tick;
+        resetCrowSwoop();
         deathTicksLeft = 0;
         level.snapTo(areaTime(), loop.dt);
         player.teleport({ x: pos[0], y: pos[1], z: pos[2] }, facing * DEG2RAD);
@@ -1766,6 +1815,7 @@ async function boot(): Promise<void> {
           kickTime: player?.kickTime ?? null,
           kicks: player?.kickCount ?? 0,
           fightReplay: fightReplaySnapshot(),
+          crowSwoop: crowProbe(),
           campaign: campaignSnapshot(),
           enemies: enemies?.snapshot() ?? [],
           deaths,

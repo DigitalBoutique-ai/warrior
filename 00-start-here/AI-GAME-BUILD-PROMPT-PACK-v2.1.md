@@ -14,8 +14,8 @@ Playbook v2.1 and the verified tools.
 ## HOW TO USE THIS FILE
 
 For work on the current Warrior campaign (D-033), use [SPEC §4–5](SPEC.md#4-win-condition-and-session-length-q4-d-033)
-and the [continuous journey plan](CONTINUOUS-JOURNEY-PLAN.md). The Phase 0 prompts below record
-the original build sequence.
+and the [continuous journey plan](CONTINUOUS-JOURNEY-PLAN.md). D-034 governs the current
+courtyard flock. The Phase 0 prompts below record the original build sequence.
 
 Each prompt is labelled with its **destination** in bold above the block. Paste the whole block.
 

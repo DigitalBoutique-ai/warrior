@@ -23,7 +23,7 @@ flowchart LR
 
 | Place | What happens |
 | --- | --- |
-| The Cedar Shrine | Three swordsmen approach in the opening courtyard as crows circle. Clearing the fight opens the gate. A timber bridge reaches the grove, where a covered crossing and a rope shortcut rejoin at the shrine. |
+| The Cedar Shrine | Three swordsmen approach in the courtyard as crows circle. Hold C or step aside when a bird signals a dive. Clearing the guards opens the gate. A timber bridge reaches the grove, where a covered crossing and a rope shortcut rejoin at the shrine. |
 | Lower Stair, Cliff Seam, Drifting Stones | The climb runs through the original stone paths, cliff ledges, moving platforms and timed hazards. The perched crow still cues its nearby hazard. |
 | Watchtower Ridge | Upper plank bridges turn across the slope. A lower rope bridge and a single-jump climb offer a shortcut. Both routes reach a checkpoint and two guards. Their gate leads to the last span under the watchtower. |
 | Summit Ridge | The summit path and timed crossings lead to the final torii. |
@@ -40,29 +40,30 @@ times describe the route and regressions.
 | Chapter ordering and selection | `src/systems/progression.ts`, the default run order and legacy chapter chain. `src/main.ts`, `boot`, `startGame` and `startLevel`. |
 | Decode the next area before changing scenes | `src/loaders/level.ts`, `loadLevel(id): Promise<LevelData>`, `prepareLevel(data): Promise<PreparedLevel>`, `buildLevel(data, physics): LevelInstance` and `dispose()`. `src/main.ts`, `install`. |
 | World-space turns, measured jumps, and box collision | `levels/02-cliff-seam.json`, the corridor's X/Z waypoints. `tools/levelgen/courtyard-05.mjs`, the corner-based box helper. `levels/level.schema.json` and `tools/lint-level.mjs`. |
-| Timber dressing and crow flight driven by the game clock | `src/loaders/courtyard.ts`, the gate planks. `src/loaders/level.ts`, `crowAt(h, t, out)` and render interpolation. |
+| Timber dressing and crow flight driven by the game clock | `src/loaders/courtyard.ts` for timber. `src/loaders/courtyard-flock.ts` for the courtyard flock, and `src/loaders/level.ts` for the perched hazard cue. |
 | Real input, checkpoint, and performance coverage | `tools/harness/reachable.ts`, `nav.ts`, `sweep.ts`, `touch.ts`, `ambient-motion.ts`, `post.ts`, and `counters.ts`. Follow-camera probes in `tools/harness/camera-room.ts`. |
 
 The runtime keeps one active physics scene. Each area owns its authoring data and
 stand-alone tests. The campaign uses an explicit run order and automatically installs
 the prepared area when the player reaches the current goal.
 
-## Phase 1: Opening fight and single-jump walls (D-031, D-032)
+## Phase 1: Opening fight and single-jump walls (D-031, D-032, D-034)
 
 1. Use the courtyard as the prologue. Put the starting checkpoint inside the square
    with a clear view of the fight. Give the guards readable approaches and enough
    room for a new player to move. Keep the fight-to-open-gate objective.
-2. Add a small flock over the courtyard with flight driven by fixed game time.
-   Give the flock an explicit render tag and keep it out of hazard logic. Count
-   flock motion separately in the existing ambient motion check.
+2. Give the Cedar Shrine courtyard a small 3D flock driven by fixed game time.
+   One bird at a time warns and swoops while a guard stands. C to kneel or a
+   sidestep evades it. Contact briefly interrupts offense and sprint. Keep the
+   flock separate from the perched hazard cues and identify it in ambient-motion.
 3. Finish the Cliff Seam's single-jump wall and give players a run-up at the
    checkpoint before the first long double-jump gap.
 
 Verify normal Play starts in the courtyard, the guards can be defeated and the exit
-opens, the crows are visible from the follow camera, and death restarts inside the
-square. Verify the lower wall with one held jump and no air jump or climb, and verify
-that both a fresh run and a checkpoint retry can cross the long gap. Use the existing
-fight, touch, nav and replay coverage as the starting point.
+opens, the flock is visible from the follow camera, and a crow swoop can be
+avoided or recovered from in the square. Confirm death restarts in the square.
+Cross the lower wall with one held jump, then cross the long gap from both a fresh
+run and a checkpoint retry. Use the existing fight, touch, nav and replay coverage.
 
 ## Phase 2: The Cedar Shrine (D-032)
 

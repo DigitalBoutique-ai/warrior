@@ -249,7 +249,7 @@ export async function prepareLevel(data: LevelData): Promise<PreparedLevel> {
   const names = new Set(data.geometry.map((p) => p.asset));
   if (isInk(data)) {
     if (data.hazards?.some((h) => h.type === 'patroller')) names.add(INK.patroller);
-    if (data.id === JOURNEY_ENTRY_ID || data.hazards?.some((h) => h.type === 'patroller' && h.crow)) names.add(INK.crow);
+    if (data.hazards?.some((h) => h.type === 'patroller' && h.crow)) names.add(INK.crow);
   }
   const meshes = [...names].map((n) => MANIFEST.get(n)).filter((a): a is MeshAsset => a?.kind === 'mesh');
   // D-020: the player's figure is decoded with the level, so no level is ever installed without it
@@ -326,6 +326,7 @@ interface PlatformInstance {
 }
 
 export interface LevelInstance {
+  readonly flock: ReturnType<typeof buildCourtyardFlock> | null;
   data: LevelData;
   root: THREE.Group;
   /** Debug-only visuals (critical path line). */
@@ -737,7 +738,7 @@ function assembleLevel(data: PreparedLevel, physics: Physics, createBody: (descr
   if (pathWash) root.add(pathWash.root);
   const courtyard = yardLook ? buildCourtyard(yardBoxes, doorBoxes) : null;
   if (courtyard) root.add(courtyard.root);
-  const flock = courtyard && data.id === JOURNEY_ENTRY_ID ? buildCourtyardFlock(() => inkMesh(INK.crow)) : null;
+  const flock = courtyard && data.id === JOURNEY_ENTRY_ID ? buildCourtyardFlock() : null;
   if (flock) root.add(flock.root);
   let flockTime = 0, flockDt = 0;
   const seam = seamLook ? buildSeam(seamBoxes) : null; // D-028
@@ -750,6 +751,7 @@ function assembleLevel(data: PreparedLevel, physics: Physics, createBody: (descr
 
   return {
     data,
+    flock,
     root,
     debugRoot,
     pickables,
@@ -823,6 +825,7 @@ function assembleLevel(data: PreparedLevel, physics: Physics, createBody: (descr
       for (const p of platforms) physics.removeBody(p.body);
       root.removeFromParent();
       debugRoot.removeFromParent();
+      flock?.dispose();
       root.traverse((o) => {
         if (o instanceof THREE.Mesh && o.geometry !== boxGeo && !o.userData['sharedAsset']) o.geometry.dispose();
       });
@@ -834,7 +837,6 @@ function assembleLevel(data: PreparedLevel, physics: Physics, createBody: (descr
       cliffWall?.material.dispose();
       pathWash?.dispose();
       courtyard?.dispose();
-      flock?.dispose();
       seam?.dispose();
       drift?.dispose();
       summit?.dispose();

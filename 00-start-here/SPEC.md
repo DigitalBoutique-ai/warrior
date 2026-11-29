@@ -5,9 +5,10 @@ The output of Phase 0 (P0.1). Every line below traces to a closed entry in
 one disagree, that one wins and this one has a bug. The look is governed by
 [`STYLE-BIBLE.md`](STYLE-BIBLE.md); movement numbers by [`MEASUREMENTS.md`](MEASUREMENTS.md).
 
-**The 20-second test (D-033).** The courtyard opens with circling crows and three
-swordsmen. Clear the gate with the sword and airborne kick, duck sweeps, then choose
-a wooden bridge to the Cedar Shrine. Climb the mountain, choose a second crossing at
+**The 20-second test (D-033, D-034).** The courtyard opens with three swordsmen
+under circling crows. Duck or sidestep a crow dive, clear the guards with the sword
+and airborne kick, then choose a wooden bridge to the Cedar Shrine. Climb the
+mountain, choose a second crossing at
 Watchtower Ridge, and reach the summit in one run. Chapters on the title still offers
 the original levels, including The Courtyard.
 
@@ -16,7 +17,7 @@ the original levels, including The Courtyard.
 ## 1. Premise
 
 > A ragged exile in a straw hat climbs a mountain of ink and mist toward the fortress at its
-> summit, reading the vermilion torii for where to go and the crows for when.
+> summit, reading the vermilion torii for where to go and the perched crows for when.
 
 *PROVISIONAL (OQ-001): the interview never asked the premise question, so this sentence is drafted
 from what is already locked: the title, the character in STYLE-BIBLE §7, and the ascent in Q5.
@@ -29,6 +30,10 @@ Campaign fights use closer framing
 in the air performs a kick. R replays a recent exchange in slow motion from
 recorded poses. Play resumes from the same simulation tick.
 
+In the Cedar Shrine courtyard, one bird at a time warns and swoops while a guard
+stands. Hold C to duck or sidestep its line. Contact briefly interrupts offensive
+moves and sprinting. Only the swordsmen determine when the gate opens (D-034).
+
 Swordsmen use deterministic movement and combat on their own ground (D-023).
 The campaign's branch choices are for the player. The measured traversal moves (Q2) are
 `ground · jump · double · dash · dashjump · wall · climb · platform`.
@@ -36,15 +41,16 @@ The campaign's branch choices are for the player. The measured traversal moves (
 **Signal channels (Q2, Q2a):**
 - **Vermilion means WHERE.** It appears only on torii, set in sequence along the path as waypoints.
   It never appears on a crow, a hazard, the character, terrain or UI (D-003).
-- **A crow lifting off means WHEN.** A lift-off is keyed to a hazard's timer.
-- **Nothing translates except the player and hazards.** A perched crow may turn its head (rotation
-  in place). The opening courtyard also has a designated flying flock (D-032);
-  its flight is separate from the timing cue. Mist and pines do not animate.
+- **A perched cue crow's lift-off means WHEN.** It is keyed to its hazard's timer.
+- Translation is limited to the player, hazards, swordsmen, moving platforms and the
+  Cedar Shrine courtyard flock (D-023, D-032, D-034). The flock has its own warning
+  and dive. A perched cue crow may turn its head in place. Mist and pines stay still.
 
 ## 3. Core loop: 30–90 s (Q3)
 
-Arrive at a torii. Read the route along the seam. Wait for the crow. Go. The next torii comes
-into view, and that one is the checkpoint. A core loop is 2–3 segments.
+Arrive at a torii. Read the route along the seam. At a timed crossing, go when
+the perched crow lifts off. The next torii comes into view and marks the checkpoint.
+A core loop is 2–3 segments.
 
 | measure | target | enforced by |
 |---|---|---|
@@ -142,7 +148,7 @@ what *does* exist.
 | 2 | Combat verbs and input. Exceptions: the sword slash (D-023) and the kneel, kick, and two readable enemy windups in campaign fights, including the standalone Cedar Shrine and Watchtower Ridge (D-032, D-033) | Q1, D-022, D-023, D-032, D-033 | src | `attack` `strike` `combo` `parry` `hitstop` | enforced |
 | 3 | Pursuit AI: choosing a route, or following the player off a swordsman's own ground. A swordsman walks straight at the warrior on one box top and stops at its edge (D-023) | Q1, D-023 | src | `aggro*` `pathfind*` `navmesh` `chase*` | enforced |
 | 4 | A ninth move | Q2 | schema | `critical_path[1].via="glide"` | enforced |
-| 5 | A ninth traversal move, in code. The scenic crow’s glide is visual (D-032) | Q2 | src | `glide*` | enforced |
+| 5 | A ninth traversal move, in code. Gliding flight belongs to the courtyard birds (D-032, D-034) | Q2 | src | `glide*` | enforced |
 | 6 | Pickups and collectibles | Q3 | schema | `collectibles=[]` | enforced |
 | 7 | Pickups, in code | Q3 | src | `collectible*` `pickup*` | enforced |
 | 8 | Ordered-state puzzles and interactables (bell, plate, lever, rope, torch, a gate or door the player works), and triggered platforms. The gate of a goal that waits (D-026) is allowed because it is neither: nothing is worked, it is level geometry that shows whether the goal counts yet | Q3, Q2c, D-026 | schema | `interactables=[]` `platforms[0].loop="triggered"` | enforced |
@@ -151,11 +157,11 @@ what *does* exist.
 | 11 | Score, par time, rank, in code | Q4 | src | `score` `par_time` `rank` | enforced |
 | 12 | A second critical_paths field in a level. The Cedar Shrine and Watchtower Ridge each have two authored crossings that rejoin. Alternate paths are harness fixtures. | Q3, Q5, D-032, D-033 | schema | `critical_paths=[]` | enforced |
 | 13 | Fire hazard, and any hazard that does damage | Q2c, Q6 | schema | `hazards[0].type="fire"` `hazards[0].damage=1` | enforced |
-| 14 | Health, lives, damage, knockback, invulnerability, game over. A swordsman's cut is a death like a fall (D-023); he falls on a counted hit. Detailed fights allow a small grounded enemy recoil from a kick | Q6, D-023, D-032, D-033 | src | `health` `hp` `lives` `damage` `knockback` `invuln*` `iframe*` `game_over` | enforced |
+| 14 | Health, lives, damage, knockback, invulnerability, game over. A swordsman's cut is a death like a fall (D-023); he falls on a counted hit. Detailed fights allow a small grounded enemy recoil from a kick. A courtyard swoop briefly interrupts offensive moves and sprint (D-034) | Q6, D-023, D-032, D-033, D-034 | src | `health` `hp` `lives` `damage` `knockback` `invuln*` `iframe*` `game_over` | enforced |
 | 15 | Saves and unlocks: nothing about a run is stored, and no chapter is ever locked. The chapter list (D-025) is allowed because it is neither: it lists every chapter, always, and starts the one chosen | Q4, Q6, D-025 | src | `local_storage` `session_storage` `indexed_db` `unlock*` `chapter_lock*` | enforced |
 | 16 | A light with a direction | STYLE §1 | schema | `lighting.sunAngle=[0,0]` `lighting.intensity=1` | enforced |
 | 17 | Multiplayer or a backend | playbook §3 | src | `web_socket` `rtc_peer_connection` | enforced |
-| 18 | Ambient motion: anything translating except the player, hazards, swordsmen (D-023), and the courtyard flock (D-032). Moving platforms are allowed as the `platform` move (Q2; OQ-054). Shader-only motion is not seen | Q2a | harness | `ambient-motion` | enforced |
+| 18 | Ambient motion: anything translating except the player, hazards, swordsmen (D-023), and the Cedar Shrine courtyard flock (D-032, D-034). Moving platforms are allowed as the `platform` move (Q2; OQ-054). Shader-only motion is not seen | Q2a | harness | `ambient-motion` | enforced |
 | 19 | Dialogue, cutscenes, text in the world (three.js text and DOM-in-world APIs) | STYLE §9.10 | src | `dialogue*` `cutscene*` `subtitle*` `text_geometry` `font_loader` `css2_d` `css3_d` | enforced |
 | 20 | A death counter or any run metric shown to the player. `deaths` exists legitimately for the harness, so the check is behaviour: visible text must not depend on run history. Out of scope: the `~` dev overlay, which shows world time in production too (OQ-054 #3). One exception (D-025): a move's teach line, at the game's front door only, comes back at a place where the player has missed twice or stood for some seconds. It says how the move is made and shows no count; the page this stage runs on never has it | Q4, Q6, D-025 | harness | `run-metric` | enforced |
 | 21 | Procedurally generated levels (Blender assets authored as code are not this) | playbook | src | `procedural_level*` `perlin*` `simplex*` `level_gen*` `generate_level*` | enforced |

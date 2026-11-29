@@ -100,9 +100,11 @@ export class FightDirector {
   private readonly raycast: CameraRaycast;
 
   /** Call on level install; a clip can only refer to actors of one scene. */
-  setActors(player: THREE.Object3D, enemies: THREE.Object3D | null): void {
+  setActors(player: THREE.Object3D, enemies: THREE.Object3D | null, flock: THREE.Object3D | null = null): void {
     this.stop();
-    this.actors = enemies ? [player, enemies] : [];
+    this.actors = enemies || flock ? [player] : [];
+    if (enemies) this.actors.push(enemies);
+    if (flock) this.actors.push(flock);
     this.tracks = [];
     this.tracked.clear();
     this.channels = CAMERA;

@@ -35,7 +35,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, CDPSession, Page } from '@playwright/test';
-import { EnvironmentError, FAILURE, Stage, guard, type Ctx, type Foe, type StageResult, type Vec3 } from './lib.ts';
+import { EnvironmentError, FAILURE, Stage, guard, type CrowProbe, type Ctx, type Foe, type StageResult, type Vec3 } from './lib.ts';
 import { launchBrowser } from './preflight.ts';
 import { TOUCH } from '../../src/engine/touch.ts';
 import { CAMERA_TUNING } from '../../src/engine/camera-tuning.ts';
@@ -107,6 +107,7 @@ export interface Snap {
   yawDeg: number;
   pitchDeg: number;
   slashes: number;
+  crowSwoop: CrowProbe | null;
   enemies: Foe[];
   deaths: number;
   hands: string;

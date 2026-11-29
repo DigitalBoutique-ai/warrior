@@ -9,6 +9,8 @@ entry, the decision wins and this brief has a bug: file it, don't work around it
 D-033 defines the current campaign and its checks in [SPEC §5](SPEC.md#5-campaign-order-and-chapter-selection-q5-d-033)
 and the [continuous journey plan](CONTINUOUS-JOURNEY-PLAN.md). Normal Play joins
 several area files. Chapters preserves the original selection and progression.
+D-034 defines the Cedar Shrine courtyard flock and its separate swoop cue. The
+perched hazard cues keep their own timing.
 
 Every rule below says **what enforces it**. *Unenforced* means only your attention stands behind
 it. Treat those rules as the ones most likely to be broken, and the ones a reviewer checks first.
