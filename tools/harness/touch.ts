@@ -551,8 +551,11 @@ export async function touch(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>, pa
         // --- the layout: nothing covers the warrior or the teach line, everything is a finger's size and on screen
         const lay = await layoutFaults(t);
         st.check(`the controls at ${S.phones[0].join('x')}: on screen, a finger's size, clear of the warrior and the teach line`, lay.length === 0, lay.join('; ') || 'the stick, Jump, Sword, Dash and the pause button');
-        const teach = await t.page.evaluate(() => { const e = document.getElementById('teach'); return { shown: !!e && e.getClientRects().length > 0, text: e?.textContent ?? '', kbd: e?.querySelectorAll('kbd').length ?? 0 }; });
-        st.check('the teach line names the touch controls, not keys', teach.shown && teach.text.includes(TOUCH.labels['move']!) && teach.kbd === 0, `"${teach.text}" (${teach.kbd} key caps)`);
+        const courtyardControls = t.page.locator('#journey-hud p').last();
+        const courtyardText = await courtyardControls.textContent();
+        const { slash, kneel, jump, kick } = TOUCH.labels;
+        st.check('the courtyard prompt names the touch combat controls', await courtyardControls.isVisible() &&
+          courtyardText === `${slash} · Hold ${kneel} · ${jump}, then ${kick}`, JSON.stringify(courtyardText));
         // The earlier touch movement fixtures are still built around Lower Stair's first platform.
         await t.page.goto(`${ctx.baseUrl}/?touchprobe=1`);
         await titleReady(t);
@@ -596,6 +599,10 @@ export async function touch(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>, pa
       const unit = (log: Tick[]): boolean => log.filter((f) => f.x || f.y).every((f) => Math.abs(Math.hypot(f.x, f.y) - 1) < 1e-9);
 
       if (part === 'controls') {
+        await t.ticks(10);
+        const teach = await t.page.evaluate(() => { const e = document.getElementById('teach'); return { shown: !!e && e.getClientRects().length > 0, text: e?.textContent ?? '', kbd: e?.querySelectorAll('kbd').length ?? 0 }; });
+        st.check('the Lower Stair teach line names the touch controls, not keys', teach.shown && teach.text.includes(TOUCH.labels['move']!) && teach.kbd === 0, `"${teach.text}" (${teach.kbd} key caps)`);
+
         // --- a swordsman felled with the Sword button (chapter 1's first, up the path from the spawn)
         const fight = await fell(t, ch1.enemies![0]!.id, 'up');
         st.check('a swordsman is felled with the stick and the Sword button', fight.down, fight.note);
