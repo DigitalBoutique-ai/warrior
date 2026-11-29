@@ -42,7 +42,7 @@ const TILE_OVERLAP = 0.01; // u, each side of an INTERIOR seam (D-018): abutting
 // What IS placed here is hero dressing (assets/hero, imported as class hero: collider none, drawn on the
 // paint layer). Each model is 1 unit tall as delivered, so scale is its height in u. Tim's ruling: lanterns as
 // dressing; the cliff and the boulder SPARINGLY, each with its own rotation and scale so no two read as copies;
-// the painted backdrop stays the main cliff mass. Nothing stands on the walking line (z 0), and nothing that
+// these placements dress the far scenery. Nothing stands on the walking line (z 0), and nothing that
 // looks like an obstacle stands where a player can walk: the cliffs stand in the mist.
 const HERO = [
   // stone lanterns at the path's edge, a little taller than the figure (1.9)

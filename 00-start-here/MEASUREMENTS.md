@@ -2720,3 +2720,7 @@ The gym and courtyard match the pre-change render in all 12 fixed views. The fou
 24 reviewed views were captured as separate Darwin and Linux x86-64 SwiftShader goldens.
 The cross-platform difference is at most 136 of 230,400 pixels in any frame at pixelmatch
 threshold 0.1 (0.059%, below the existing 0.5% visual gate).
+
+Validation: all 13 static checks pass. All six levels passed the updated macOS visual, post,
+and counters stages. REACHABLE passed 69/69, including normal progression through chapters 1–4
+and the courtyard back to the menu. PITCH_ASSIST passed 117/117.

@@ -84,7 +84,6 @@ export const SEAM = {
 
 /** A collision box of the level, by its corners. */
 export interface SeamBox { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
-/** A rock mass the level collides with and does not draw: its collision triangles and where they stand. */
 
 const URLS = import.meta.glob<string>('../../assets/seam/*.png', { query: '?url', import: 'default', eager: true });
 const textures = new Map<string, THREE.Texture>();

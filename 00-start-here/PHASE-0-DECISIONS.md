@@ -2035,3 +2035,5 @@ of the route. Distant scenery remains painted. The stone yard already uses solid
 
 The post harness now verifies depth and dark mass on the actual drawn cliff. The prior requirement
 that flat cards cover hidden rock is superseded. See MEASUREMENTS “3D cliff walls”.
+
+implemented_by: 539a703 (solid cliff, render budgets and visual checks)
