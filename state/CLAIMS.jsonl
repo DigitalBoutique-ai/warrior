@@ -273,3 +273,5 @@
 {"id":"B-52","agent":"codex-walls-3d","ts":"2026-11-29T15:04:36.957Z","released":true}
 {"id":"SINGLE-JUMP-WALLS","agent":"codex","ts":"2026-11-29T15:49:06.895Z","ttl_min":90}
 {"id":"CEDAR-SHRINE-SLICE","agent":"codex","ts":"2026-11-29T17:23:22.978Z","ttl_min":180}
+{"id":"CEDAR-SHRINE-SLICE","agent":"codex","ts":"2026-11-29T17:39:53.151Z","released":true}
+{"id":"SINGLE-JUMP-WALLS","agent":"codex","ts":"2026-11-29T17:39:53.236Z","released":true}

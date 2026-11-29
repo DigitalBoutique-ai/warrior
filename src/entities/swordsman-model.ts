@@ -25,7 +25,8 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { paint, paintLast, paintMaterial, PAINT_LAST } from '../engine/paint-layer';
 import { ramp, type RampName } from '../engine/palette';
 import type { CharacterAsset } from '../loaders/character';
-import { FIGHT, windupSec, type SwordsmanMode } from '../systems/fight';
+import { FIGHT, recoverSec, windupSec, type AttackStyle, type SwordsmanMode } from '../systems/fight';
+import { enemyAttackClip } from './combat-pose';
 import { SlashArc } from './slash';
 
 type Clip = 'idle' | 'walk' | 'close' | 'slash' | 'hit' | 'death';
@@ -68,6 +69,10 @@ export const SWORDSMAN = {
   },
   /** his own cut, as an ink stroke along the blade's path: the warrior's stroke, a little larger */
   arcScale: 1.15,
+  arenaArc: {
+    sweep: { width: 1.15, height: 0.26, origin: 0.72 },
+    down: { width: 0.55, height: 1.15, origin: 0.52 },
+  },
   fall: {
     inkBy: 0.3,      // s: by now the falling figure is all ink
     fadeFrom: 0.9,   // s: it starts to go ...
@@ -180,6 +185,8 @@ export interface SwordsmanPose {
   speed: number;
   /** how many hits he has taken */
   hits: number;
+  style?: AttackStyle;
+  kickStagger?: boolean;
 }
 
 export class SwordsmanModel {
@@ -188,6 +195,7 @@ export class SwordsmanModel {
   private readonly mixer: THREE.AnimationMixer;
   private readonly tracks = new Map<Clip, Track>();
   private readonly figure: THREE.Object3D;
+  private readonly tells = new Map<AttackStyle, THREE.AnimationAction>();
   private readonly material: THREE.MeshBasicMaterial;
   private readonly katana: THREE.Mesh;
   private readonly katanaMaterial: THREE.MeshBasicMaterial;
@@ -207,7 +215,7 @@ export class SwordsmanModel {
   private burst: THREE.Mesh | null = null;
   private splat: THREE.Mesh | null = null;
 
-  constructor(asset: CharacterAsset, private readonly spin: number) {
+  constructor(private readonly asset: CharacterAsset, private readonly spin: number) {
     const figure = cloneSkinned(asset.scene);
     const size = asset.bounds.getSize(new THREE.Vector3());
     const k = S.height / size.y;
@@ -283,6 +291,7 @@ export class SwordsmanModel {
     this.pose = { mode: 'guard', modeTime: 0, speed: 0, hits: 0 };
     this.stride = this.stood = 0;
     this.burstAge = null;
+    for (const tell of this.tells.values()) tell.setEffectiveWeight(0);
   }
 
   /** Once a fixed tick, after the swordsman has been stepped. Numbers only: nothing is drawn or evaluated. */
@@ -302,10 +311,10 @@ export class SwordsmanModel {
     const share = (sec: number): number => Math.min(1, sec > 0 ? p.modeTime / sec : 1);
     let clip: Clip, time: number;
     switch (p.mode) {
-      case 'windup': clip = 'slash'; time = share(windupSec()) * M.cutFrom; break;
+      case 'windup': clip = 'slash'; time = share(windupSec(p.style)) * M.cutFrom; break;
       case 'slash': clip = 'slash'; time = M.cutFrom + share(F.slashSec) * (M.cutTo - M.cutFrom); break;
-      case 'recover': clip = 'slash'; time = M.cutTo + share(F.recoverSec) * (M.seconds - M.cutTo); break;
-      case 'stagger': clip = 'hit'; time = share(F.staggerSec) * this.tracks.get('hit')!.duration; break;
+      case 'recover': clip = 'slash'; time = M.cutTo + share(recoverSec(p.style)) * (M.seconds - M.cutTo); break;
+      case 'stagger': clip = 'hit'; time = share(p.kickStagger ? FIGHT.kick.staggerSec : F.staggerSec) * this.tracks.get('hit')!.duration; break;
       case 'fallen': clip = 'death'; time = p.modeTime; break;
       case 'close': clip = moving ? 'close' : 'idle'; time = moving ? this.stride * S.closeRate : this.stood; break;
       case 'patrol': case 'return': clip = moving ? 'walk' : 'idle'; time = moving ? this.stride * S.walkRate : this.stood; break;
@@ -330,6 +339,22 @@ export class SwordsmanModel {
       if (w <= 0) continue;
       const loops = name === 'idle' || name === 'walk' || name === 'close';
       t.action.time = loops ? (t.duration > 0 ? t.time % t.duration : 0) : Math.min(t.time, t.duration - S.lastFrameShy);
+    }
+    const p = this.pose;
+    for (const tell of this.tells.values()) tell.setEffectiveWeight(0);
+    if (p.style && (p.mode === 'windup' || p.mode === 'slash' || p.mode === 'recover')) {
+      let tell = this.tells.get(p.style);
+      if (!tell) {
+        tell = this.mixer.clipAction(enemyAttackClip(this.asset, this.figure, p.style));
+        tell.play();
+        this.tells.set(p.style, tell);
+      }
+      const share = p.mode === 'windup' ? Math.min(1, p.modeTime / S.blendSec)
+        : p.mode === 'recover' ? Math.max(0, 1 - p.modeTime / S.blendSec) : 1;
+      const weight = share * 0.98;
+      tell.setEffectiveWeight(weight / (1 - weight));
+      tell.time = p.mode === 'windup' ? 0 : p.mode === 'slash' ? 1 + Math.min(1, p.modeTime / FIGHT.swordsman.slashSec) : 2 - S.lastFrameShy;
+      tell.time = Math.min(tell.time, 2 - S.lastFrameShy);
     }
     this.mixer.update(0); // evaluate at the times just set; the mixer's own clock never runs
   }
@@ -373,6 +398,11 @@ export class SwordsmanModel {
       this.root.add(this.arc.mesh);
     }
     if (this.arc) {
+      if (p.style) {
+        const a = S.arenaArc[p.style];
+        this.arc.mesh.scale.set(a.width, a.height, S.arcScale);
+        this.arc.mesh.position.y = S.height * a.origin;
+      }
       // the warrior's stroke runs on his slash's clock; this one runs on the same clock, fed from the fight's
       const W = FIGHT.warrior, Fs = FIGHT.swordsman;
       const t = p.mode === 'slash' ? W.cutFrom + Math.min(1, p.modeTime / Fs.slashSec) * (W.cutTo - W.cutFrom)

@@ -1,0 +1,1355 @@
+{
+  "id": "06-cedar-shrine",
+  "title": "The Cedar Shrine",
+  "chapter": 6,
+  "palette": "ink",
+  "spawn": {
+    "pos": [
+      14,
+      0,
+      0
+    ],
+    "facing": -90
+  },
+  "goal": {
+    "type": "reach",
+    "pos": [
+      72,
+      1.2,
+      -64
+    ],
+    "radius": 1.45,
+    "once_clear": true
+  },
+  "bounds": {
+    "min": [
+      -20,
+      -15,
+      -82
+    ],
+    "max": [
+      100,
+      40,
+      18
+    ]
+  },
+  "lighting": {
+    "preset": "ink",
+    "ambienceZone": "courtyard"
+  },
+  "difficulty": 3,
+  "moves_allowed": [
+    "ground",
+    "jump",
+    "wall",
+    "double",
+    "climb",
+    "platform",
+    "dash",
+    "dashjump"
+  ],
+  "geometry": [
+    {
+      "asset": "prim_box",
+      "pos": [
+        3.5,
+        -4,
+        0
+      ],
+      "scale": [
+        13,
+        8,
+        9
+      ],
+      "tag": "causeway"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        21,
+        -4,
+        0
+      ],
+      "scale": [
+        22,
+        8,
+        16
+      ],
+      "tag": "yard"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        37,
+        -4,
+        0
+      ],
+      "scale": [
+        10,
+        8,
+        7
+      ],
+      "tag": "landing"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        21,
+        -1.6,
+        -8.5
+      ],
+      "scale": [
+        24,
+        12.8,
+        1
+      ],
+      "tag": "wall"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        21,
+        -1.6,
+        8.5
+      ],
+      "scale": [
+        24,
+        12.8,
+        1
+      ],
+      "tag": "wall"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        9.5,
+        -1.6,
+        -5.75
+      ],
+      "scale": [
+        1,
+        12.8,
+        4.5
+      ],
+      "tag": "wall"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        9.5,
+        -1.6,
+        5.75
+      ],
+      "scale": [
+        1,
+        12.8,
+        4.5
+      ],
+      "tag": "wall"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        9.5,
+        -0.7000000000000002,
+        -3.25
+      ],
+      "scale": [
+        0.5,
+        14.6,
+        0.5
+      ],
+      "tag": "gate_frame"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        9.5,
+        -0.7000000000000002,
+        3.25
+      ],
+      "scale": [
+        0.5,
+        14.6,
+        0.5
+      ],
+      "tag": "gate_frame"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        32.5,
+        -1.6,
+        -5.5
+      ],
+      "scale": [
+        1,
+        12.8,
+        5
+      ],
+      "tag": "wall"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        32.5,
+        -1.6,
+        5.5
+      ],
+      "scale": [
+        1,
+        12.8,
+        5
+      ],
+      "tag": "wall"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        32.5,
+        2.4,
+        -2.6
+      ],
+      "scale": [
+        0.7999999999999972,
+        4.8,
+        0.7999999999999998
+      ],
+      "tag": "gate_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        32.5,
+        2.4,
+        2.6
+      ],
+      "scale": [
+        0.7999999999999972,
+        4.8,
+        0.7999999999999998
+      ],
+      "tag": "gate_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        34.9,
+        2.4,
+        -2.6
+      ],
+      "scale": [
+        0.7999999999999972,
+        4.8,
+        0.7999999999999998
+      ],
+      "tag": "gate_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        34.9,
+        2.4,
+        2.6
+      ],
+      "scale": [
+        0.7999999999999972,
+        4.8,
+        0.7999999999999998
+      ],
+      "tag": "gate_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        32.5,
+        2.4,
+        0
+      ],
+      "scale": [
+        1,
+        4.8,
+        4.4
+      ],
+      "tag": "gate_door"
+    },
+    {
+      "asset": "kit_torii",
+      "pos": [
+        5.5,
+        0,
+        0
+      ],
+      "tag": "torii"
+    },
+    {
+      "asset": "gate",
+      "pos": [
+        33.7,
+        0,
+        0
+      ],
+      "rot": [
+        0,
+        90,
+        0
+      ],
+      "scale": 8,
+      "collider": "none",
+      "tag": "gate"
+    },
+    {
+      "asset": "kit_torii",
+      "pos": [
+        47.3,
+        0,
+        0
+      ],
+      "tag": "torii"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        52,
+        -0.21,
+        0
+      ],
+      "scale": [
+        20,
+        0.42,
+        6.5
+      ],
+      "tag": "bridge_timber"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        52,
+        0.45,
+        -3.13
+      ],
+      "scale": [
+        20,
+        0.9,
+        0.2400000000000002
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        52,
+        0.45,
+        3.13
+      ],
+      "scale": [
+        20,
+        0.9,
+        0.2400000000000002
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        73.5,
+        -4,
+        -9
+      ],
+      "scale": [
+        23,
+        8,
+        26
+      ],
+      "tag": "trail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        64,
+        3.4,
+        2.8
+      ],
+      "scale": [
+        0.5399999999999991,
+        6.8,
+        0.54
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        73.5,
+        4.2,
+        2.6
+      ],
+      "scale": [
+        0.539999999999992,
+        8.4,
+        0.54
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        77,
+        3.35,
+        0.7
+      ],
+      "scale": [
+        0.539999999999992,
+        6.7,
+        0.54
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        64,
+        4.45,
+        -7
+      ],
+      "scale": [
+        0.5399999999999991,
+        8.9,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        73,
+        4,
+        -6
+      ],
+      "scale": [
+        0.539999999999992,
+        8,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        76,
+        3.7,
+        -10.5
+      ],
+      "scale": [
+        0.539999999999992,
+        7.4,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        82,
+        4.55,
+        -9
+      ],
+      "scale": [
+        0.539999999999992,
+        9.1,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        62.8,
+        3.85,
+        -17.7
+      ],
+      "scale": [
+        0.5400000000000063,
+        7.7,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        83.6,
+        4.4,
+        -17.1
+      ],
+      "scale": [
+        0.539999999999992,
+        8.8,
+        0.5399999999999991
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "lantern",
+      "pos": [
+        69.9,
+        0,
+        -19
+      ],
+      "scale": 1.5,
+      "collider": "none"
+    },
+    {
+      "asset": "lantern",
+      "pos": [
+        78.3,
+        0,
+        -19.5
+      ],
+      "scale": 1.5,
+      "collider": "none"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        74.185,
+        0.93,
+        -21.07
+      ],
+      "scale": [
+        0.1700000000000017,
+        1.86,
+        0.17999999999999972
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        75.815,
+        0.93,
+        -21.07
+      ],
+      "scale": [
+        0.1700000000000017,
+        1.86,
+        0.17999999999999972
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        75,
+        1.56,
+        -21.07
+      ],
+      "scale": [
+        2.280000000000001,
+        0.76,
+        0.240000000000002
+      ],
+      "tag": "fork_sign"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        67,
+        -0.21,
+        -29
+      ],
+      "scale": [
+        7.800000000000004,
+        0.42,
+        14
+      ],
+      "tag": "bridge_covered"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        63.22,
+        0.45,
+        -29
+      ],
+      "scale": [
+        0.240000000000002,
+        0.9,
+        14
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        70.78,
+        0.45,
+        -29
+      ],
+      "scale": [
+        0.23999999999999488,
+        0.9,
+        14
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        67,
+        4.17,
+        -29
+      ],
+      "scale": [
+        8.70000000000001,
+        0.2400000000000002,
+        14
+      ],
+      "tag": "bridge_roof"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        63.22,
+        2.475,
+        -35.35
+      ],
+      "scale": [
+        0.20000000000000284,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        70.78,
+        2.475,
+        -35.35
+      ],
+      "scale": [
+        0.19999999999998863,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        63.22,
+        2.475,
+        -33.233333333333334
+      ],
+      "scale": [
+        0.20000000000000284,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        70.78,
+        2.475,
+        -33.233333333333334
+      ],
+      "scale": [
+        0.19999999999998863,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        63.22,
+        2.475,
+        -31.116666666666667
+      ],
+      "scale": [
+        0.20000000000000284,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        70.78,
+        2.475,
+        -31.116666666666667
+      ],
+      "scale": [
+        0.19999999999998863,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        63.22,
+        2.475,
+        -29
+      ],
+      "scale": [
+        0.20000000000000284,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        70.78,
+        2.475,
+        -29
+      ],
+      "scale": [
+        0.19999999999998863,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        63.22,
+        2.475,
+        -26.883333333333333
+      ],
+      "scale": [
+        0.20000000000000284,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        70.78,
+        2.475,
+        -26.883333333333333
+      ],
+      "scale": [
+        0.19999999999998863,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        63.22,
+        2.475,
+        -24.766666666666666
+      ],
+      "scale": [
+        0.20000000000000284,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        70.78,
+        2.475,
+        -24.766666666666666
+      ],
+      "scale": [
+        0.19999999999998863,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        63.22,
+        2.475,
+        -22.65
+      ],
+      "scale": [
+        0.20000000000000284,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        70.78,
+        2.475,
+        -22.65
+      ],
+      "scale": [
+        0.19999999999998863,
+        3.15,
+        0.20000000000000284
+      ],
+      "tag": "bridge_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        64.75,
+        -4,
+        -38.5
+      ],
+      "scale": [
+        12.5,
+        8,
+        5
+      ],
+      "tag": "trail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        59.6,
+        3.2,
+        -36.8
+      ],
+      "scale": [
+        0.5400000000000063,
+        6.4,
+        0.5400000000000063
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        69.1,
+        2.75,
+        -40.12
+      ],
+      "scale": [
+        0.539999999999992,
+        5.5,
+        0.5400000000000063
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        61.5,
+        -0.21,
+        -46.5
+      ],
+      "scale": [
+        6,
+        0.42,
+        11
+      ],
+      "tag": "bridge_timber"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        58.620000000000005,
+        0.45,
+        -46.5
+      ],
+      "scale": [
+        0.240000000000002,
+        0.9,
+        11
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        64.38,
+        0.45,
+        -46.5
+      ],
+      "scale": [
+        0.23999999999999488,
+        0.9,
+        11
+      ],
+      "tag": "bridge_rail"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        80.5,
+        -0.21,
+        -27.5
+      ],
+      "scale": [
+        3,
+        0.42,
+        11
+      ],
+      "tag": "bridge_rope"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        80.5,
+        -0.21,
+        -43.7
+      ],
+      "scale": [
+        3,
+        0.42,
+        16.6
+      ],
+      "tag": "bridge_rope"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        71.5,
+        -4,
+        -60
+      ],
+      "scale": [
+        27,
+        8,
+        16
+      ],
+      "tag": "trail"
+    },
+    {
+      "asset": "kit_torii",
+      "pos": [
+        72,
+        0,
+        -54.9
+      ],
+      "tag": "torii",
+      "rot": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        60.5,
+        4.75,
+        -61
+      ],
+      "scale": [
+        0.5400000000000063,
+        9.5,
+        0.5400000000000063
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        63.8,
+        4,
+        -66.5
+      ],
+      "scale": [
+        0.5399999999999991,
+        8,
+        0.539999999999992
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        80.5,
+        5.1,
+        -64.8
+      ],
+      "scale": [
+        0.539999999999992,
+        10.2,
+        0.539999999999992
+      ],
+      "tag": "cedar"
+    },
+    {
+      "asset": "lantern",
+      "pos": [
+        67,
+        0,
+        -57.5
+      ],
+      "scale": 1.5,
+      "collider": "none"
+    },
+    {
+      "asset": "lantern",
+      "pos": [
+        77,
+        0,
+        -57.5
+      ],
+      "scale": 1.5,
+      "collider": "none"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        72,
+        0.15,
+        -58.325
+      ],
+      "scale": [
+        9,
+        0.3,
+        0.6499999999999986
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        72,
+        0.3,
+        -58.974999999999994
+      ],
+      "scale": [
+        9,
+        0.6,
+        0.6499999999999986
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        72,
+        0.45,
+        -59.625
+      ],
+      "scale": [
+        9,
+        0.9,
+        0.6500000000000057
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        72,
+        0.6,
+        -63.225
+      ],
+      "scale": [
+        11,
+        1.2,
+        6.549999999999997
+      ],
+      "tag": "shrine_step"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        67.2,
+        3.15,
+        -60.55
+      ],
+      "scale": [
+        0.5600000000000023,
+        3.8999999999999995,
+        0.5600000000000023
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        67.2,
+        3.15,
+        -65.7
+      ],
+      "scale": [
+        0.5600000000000023,
+        3.8999999999999995,
+        0.5600000000000023
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        76.8,
+        3.15,
+        -60.55
+      ],
+      "scale": [
+        0.5600000000000023,
+        3.8999999999999995,
+        0.5600000000000023
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        76.8,
+        3.15,
+        -65.7
+      ],
+      "scale": [
+        0.5600000000000023,
+        3.8999999999999995,
+        0.5600000000000023
+      ],
+      "tag": "shrine_post"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        72,
+        3.15,
+        -65.86500000000001
+      ],
+      "scale": [
+        10,
+        3.8999999999999995,
+        0.3299999999999983
+      ],
+      "tag": "shrine_back"
+    },
+    {
+      "asset": "prim_box",
+      "pos": [
+        72,
+        5.05,
+        -63.15
+      ],
+      "scale": [
+        13,
+        0.09999999999999964,
+        7.700000000000003
+      ],
+      "tag": "shrine_roof"
+    }
+  ],
+  "hazards": [
+    {
+      "type": "fall",
+      "y": -10
+    }
+  ],
+  "enemies": [
+    {
+      "id": "guard-left",
+      "type": "swordsman",
+      "pos": [
+        19.5,
+        0,
+        -2.4
+      ],
+      "facing": 90
+    },
+    {
+      "id": "guard-right",
+      "type": "swordsman",
+      "pos": [
+        19.9,
+        0,
+        2.4
+      ],
+      "facing": 90
+    },
+    {
+      "id": "guard-middle",
+      "type": "swordsman",
+      "pos": [
+        21.9,
+        0,
+        0.2
+      ],
+      "facing": 90
+    }
+  ],
+  "checkpoints": [
+    {
+      "pos": [
+        48.7,
+        0,
+        0
+      ],
+      "facing": -90
+    },
+    {
+      "pos": [
+        75,
+        0,
+        -19
+      ],
+      "facing": 0
+    },
+    {
+      "pos": [
+        72,
+        0,
+        -56
+      ],
+      "facing": 0
+    }
+  ],
+  "critical_path": [
+    [
+      14,
+      0,
+      0
+    ],
+    {
+      "pos": [
+        21,
+        0,
+        0
+      ],
+      "via": "ground",
+      "note": "Clear the courtyard guards"
+    },
+    {
+      "pos": [
+        31,
+        0,
+        0
+      ],
+      "via": "ground",
+      "note": "Go through the gate as it opens"
+    },
+    {
+      "pos": [
+        48.7,
+        0,
+        0
+      ],
+      "via": "ground",
+      "note": "Torii at the first timber crossing"
+    },
+    {
+      "pos": [
+        61,
+        0,
+        0
+      ],
+      "via": "ground",
+      "note": "Cross the timber bridge into the cedar grove"
+    },
+    {
+      "pos": [
+        68,
+        0,
+        0
+      ],
+      "via": "ground",
+      "note": "Turn into the grove"
+    },
+    {
+      "pos": [
+        68,
+        0,
+        -13
+      ],
+      "via": "ground",
+      "note": "Follow the cedars around the bend"
+    },
+    {
+      "pos": [
+        75,
+        0,
+        -19
+      ],
+      "via": "ground",
+      "note": "Choose the covered route or the rope shortcut"
+    },
+    {
+      "pos": [
+        67,
+        0,
+        -20
+      ],
+      "via": "ground",
+      "note": "Take the wide covered crossing"
+    },
+    {
+      "pos": [
+        67,
+        0,
+        -34
+      ],
+      "via": "ground",
+      "note": "Follow the rail to the rock perch"
+    },
+    {
+      "pos": [
+        67,
+        0,
+        -38.5
+      ],
+      "via": "ground",
+      "note": "Reach the perch"
+    },
+    {
+      "pos": [
+        61.5,
+        0,
+        -38.5
+      ],
+      "via": "ground",
+      "note": "Walk around the rock spur"
+    },
+    {
+      "pos": [
+        61.5,
+        0,
+        -54
+      ],
+      "via": "ground",
+      "note": "Cross the second railed timber span"
+    },
+    {
+      "pos": [
+        72,
+        0,
+        -56
+      ],
+      "via": "ground",
+      "note": "The routes meet at the shrine torii"
+    },
+    {
+      "pos": [
+        72,
+        0,
+        -57.7
+      ],
+      "via": "ground",
+      "note": "Reach the stone steps"
+    },
+    {
+      "pos": [
+        72,
+        1.2,
+        -64
+      ],
+      "via": "ground",
+      "note": "Enter the cedar shrine"
+    }
+  ]
+}

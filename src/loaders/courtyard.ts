@@ -9,6 +9,9 @@
 //                             wash of stains on its two long faces, and a tiled cap along its top
 //   gate_door                 two leaves on hinges in the doorway, swung by the gate's own state (D-026)
 //
+//   bridge_*                  connected journey decks, planks, rails and roof. The box is the collision bound.
+//   trail, cedar, shrine_*    carved ground, cedar silhouettes and the shrine beyond the bridge fork.
+//
 //   gate_frame (a pair)       the way in: two tall posts, drawn as timber, and a beam across them far overhead
 //
 // The far gate itself is not drawn here: it is the hero asset `gate` (a painted model, placed by the level as
@@ -126,6 +129,108 @@ class Flats {
   }
 }
 
+// Cedar Shrine bridge dimensions and dressing are recorded with levelgen/cedar-shrine-06.mjs.
+const DECK = { plankWidth: 0.58, plankSeam: 0.022, plankDepth: 0.105, postPitch: 2.35, ropeRadius: 0.04 };
+const inside = (lo: number, hi: number, fn: (a: number) => void): void => {
+  const count = Math.max(1, Math.ceil((hi - lo) / DECK.postPitch));
+  for (let i = 0; i <= count; i++) fn(lo + (hi - lo) * i / count);
+};
+
+/** A six-sided cable segment, combined into the bridge batch. */
+function cable(f: Flats, a: Vec3, b: Vec3, tint: THREE.Color, radius: number): void {
+  const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b);
+  const z = new THREE.Vector3().subVectors(to, from).normalize();
+  const x = new THREE.Vector3().crossVectors(z, Math.abs(z.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize();
+  const y = new THREE.Vector3().crossVectors(z, x);
+  const ring = Array.from({ length: 6 }, (_, i) => {
+    const angle = i * Math.PI / 3;
+    return new THREE.Vector3().addScaledVector(x, radius * Math.cos(angle)).addScaledVector(y, radius * Math.sin(angle));
+  });
+  for (let i = 0; i < ring.length; i++) {
+    const u = ring[i]!, v = ring[(i + 1) % ring.length]!;
+    f.quad(u.clone().add(from).toArray(), v.clone().add(from).toArray(), v.clone().add(to).toArray(), u.clone().add(to).toArray(), tint);
+  }
+}
+
+/** Place individual timber boards over a continuous collider. The seams are shallow and visual only. */
+function woodDeck(f: Flats, deck: YardBox): void {
+  const alongX = deck.x1 - deck.x0 >= deck.z1 - deck.z0;
+  const [a0, a1, u0, u1] = alongX ? [deck.x0, deck.x1, deck.z0, deck.z1] : [deck.z0, deck.z1, deck.x0, deck.x1];
+  const timber = col('stone-mid'), side = col('wash-mid');
+  const exposed = deck.tag === 'bridge_rope';
+  const soft = col(exposed ? 'wash-light' : 'mist-pale');
+  const boardShade = exposed ? timber : col('paper-cream');
+  const p = (a: number, u: number, y: number): Vec3 => alongX ? [a, y, u] : [u, y, a];
+  const member = (lo: number, hi: number, crossLo: number, crossHi: number, bottom: number, top: number, topTint: THREE.Color): void => {
+    f.box(alongX
+      ? { x0: lo, x1: hi, y0: bottom, y1: top, z0: crossLo, z1: crossHi }
+      : { x0: crossLo, x1: crossHi, y0: bottom, y1: top, z0: lo, z1: hi }, (n) => n[1] > 0 ? topTint : side);
+  };
+  member(a0, a1, u0, u1, deck.y0, deck.y1 - DECK.plankDepth, side);
+  const count = Math.ceil((a1 - a0) / DECK.plankWidth), width = (a1 - a0) / count;
+  for (let i = 0; i < count; i++) {
+    const lo = a0 + i * width + DECK.plankSeam / 2, hi = lo + width - DECK.plankSeam;
+    const tint = soft.clone().lerp(boardShade, ((i * 7 + 3) % 11) / 18);
+    member(lo, hi, u0, u1, deck.y1 - DECK.plankDepth, deck.y1, tint);
+    // Short parallel cuts across each board suggest grain without a new texture.
+    const grainY = deck.y1 + 0.002;
+    for (let j = 0; j < 2; j++) {
+      const a = lo + width * (0.3 + 0.34 * j);
+      const u = u0 + (u1 - u0) * (0.2 + ((i + 3 * j) % 8) * 0.065);
+      const end = Math.min(u1 - 0.12, u + (u1 - u0) * 0.22);
+      const points = [p(a, u, grainY), p(a + 0.014, u, grainY), p(a + 0.014, end, grainY), p(a, end, grainY)] as const;
+      const [A, B, C, D] = points;
+      if (alongX) f.quad(D, C, B, A, side);
+      else f.quad(A, B, C, D, side);
+    }
+  }
+  // The timber understructure is below the deck, so it never forms an invisible obstacle.
+  if (deck.tag !== 'bridge_rope') {
+    inside(a0 + 0.45, a1 - 0.45, (a) => member(a - 0.13, a + 0.13, u0 - 0.2, u1 + 0.2, deck.y0 - 0.24, deck.y0, timber));
+    for (const u of [u0 + 0.12, u1 - 0.12]) {
+      inside(a0 + 0.65, a1 - 0.65, (a) => {
+        member(a - 0.1, a + 0.1, u - 0.1, u + 0.1, deck.y0 - 2.35, deck.y1 + 0.9, timber);
+      });
+    }
+    return;
+  }
+  const endHeight = deck.y1 + 1.53, lowHeight = deck.y1 + 0.72;
+  const ropeY = (a: number): number => lowHeight + (endHeight - lowHeight) * (2 * (a - a0) / (a1 - a0) - 1) ** 2;
+  for (const u of [u0 - 0.07, u1 + 0.07]) {
+    for (const a of [a0 + 0.12, a1 - 0.12]) {
+      member(a - 0.12, a + 0.12, u - 0.1, u + 0.1, deck.y0 - 0.15, endHeight + 0.1, timber);
+    }
+    let last: Vec3 | undefined;
+    inside(a0 + 0.12, a1 - 0.12, (a) => {
+      const next = p(a, u, ropeY(a));
+      if (last) cable(f, last, next, side, DECK.ropeRadius);
+      cable(f, p(a, u, deck.y0), next, side, DECK.ropeRadius * 0.65);
+      last = next;
+    });
+  }
+}
+
+function cedarTree(f: Flats, box: YardBox): void {
+  const x = (box.x0 + box.x1) / 2, z = (box.z0 + box.z1) / 2, h = box.y1 - box.y0;
+  const bark = col('wash-mid'), lit = col('wash-mid'), shade = col('ink-grey');
+  f.box(box, (n) => n[0] > 0 || n[2] > 0 ? col('stone-mid') : bark);
+  for (const [tier, spread] of [[0.48, 0.26], [0.65, 0.2], [0.81, 0.135]] as const) {
+    const base = box.y0 + h * tier;
+    const apex: Vec3 = [x + h * 0.033, base + h * 0.28, z - h * 0.022];
+    const width = h * spread;
+    const ring = Array.from({ length: 7 }, (_, i): Vec3 => {
+      const angle = i * 2 * Math.PI / 7;
+      const waist = 0.88 + 0.13 * ((i * 3 + 1) % 5) / 4;
+      return [x + width * Math.cos(angle) * waist, base + h * 0.036 * (i % 2), z + width * Math.sin(angle) * waist];
+    });
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!, b = ring[(i + 1) % ring.length]!, tint = i < 3 ? shade : lit;
+      f.tri(b, a, apex, tint);
+      f.tri(a, b, [x, base + 0.1, z], shade);
+    }
+  }
+}
+
 const URLS = import.meta.glob<string>('../../assets/courtyard/*.png', { query: '?url', import: 'default', eager: true });
 const textures = new Map<string, THREE.Texture>();
 const REPEATS = new Set<string>([COURTYARD.flags.card, COURTYARD.plaster.lit, COURTYARD.plaster.shade, COURTYARD.tiles.card]);
@@ -225,6 +330,50 @@ export function buildCourtyard(boxes: YardBox[], doors: YardBox[]): Courtyard {
       else tileW.quad(B, A, R0, R1, [u1, 0], [u0, 0], [u0, 1], [u1, 1]);
     }
   };
+
+  // Bridge boxes also define their decks. The chip marks, posts and cable are
+  // dressing; each safe bridge has separate drawn collision rails.
+  const terrain = boxes.filter((b) => b.tag === 'trail');
+  if (terrain.length) {
+    const trail = new Flats(), deck = new Flats(), cedars = new Flats(), shrine = new Flats();
+    const stone = col('stone-mid'), light = col('wash-light'), dark = col('wash-mid'), pale = col('mist-pale');
+    for (const b of boxes) {
+      if (b.tag === 'trail') trail.box(b, (n) => n[1] > 0 ? col('mist-pale') : n[0] > 0 || n[2] > 0 ? stone : dark);
+      else if (b.tag === 'cedar') cedarTree(cedars, b);
+      else if (b.tag === 'bridge_timber' || b.tag === 'bridge_covered' || b.tag === 'bridge_rope') woodDeck(deck, b);
+      else if (b.tag === 'bridge_rail' || b.tag === 'bridge_post') deck.box(b, (n) => n[1] > 0 ? light : stone);
+      else if (b.tag === 'fork_sign') {
+        shrine.box(b, (n) => n[2] > 0 ? col('mist-pale') : stone);
+        const mid = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2, z = b.z1 + 0.003;
+        for (const side of [-1, 1]) {
+          const base = mid + side * 0.2, neck = mid + side * 0.58, tip = mid + side * 0.89;
+          const shape: [Vec3, Vec3, Vec3] = [[neck, y - 0.21, z], [tip, y, z], [neck, y + 0.21, z]];
+          shrine.tri(...(side > 0 ? shape : [shape[2], shape[1], shape[0]] as const), dark);
+          const lo = Math.min(base, neck), hi = Math.max(base, neck);
+          shrine.quad([lo, y - 0.065, z], [hi, y - 0.065, z], [hi, y + 0.065, z], [lo, y + 0.065, z], dark);
+        }
+      } else if (b.tag === 'bridge_roof') {
+        const along = b.x1 - b.x0 >= b.z1 - b.z0 ? 'x' : 'z';
+        const [a0, a1, u0, u1] = along === 'x' ? [b.x0, b.x1, b.z0, b.z1] : [b.z0, b.z1, b.x0, b.x1];
+        deck.roof(along, a0, a1, (u0 + u1) / 2, (u1 - u0) / 2, b.y1, b.y1 + 0.95, b.y1 - b.y0, pale, stone);
+        tileRoof(along, a0, a1, (u0 + u1) / 2, (u1 - u0) / 2, b.y1, b.y1 + 0.95);
+      } else if (b.tag === 'shrine_step') shrine.box(b, (n) => n[1] > 0 ? col('mist-pale') : stone);
+      else if (b.tag === 'shrine_post') shrine.box(b, (n) => n[0] > 0 || n[2] > 0 ? pale : stone);
+      else if (b.tag === 'shrine_back') shrine.box(b, () => dark);
+      else if (b.tag === 'shrine_roof') {
+        const mid = (b.z0 + b.z1) / 2, half = (b.z1 - b.z0) / 2;
+        shrine.roof('x', b.x0, b.x1, mid, half, b.y1, b.y1 + 1.85, b.y1 - b.y0, pale, stone);
+        tileRoof('x', b.x0, b.x1, mid, half, b.y1, b.y1 + 1.85);
+        shrine.roof('x', b.x0 + 1.2, b.x1 - 1.2, mid, half * 0.62, b.y1 + 1.36, b.y1 + 2.55, 0.18, pale, dark);
+        tileRoof('x', b.x0 + 1.2, b.x1 - 1.2, mid, half * 0.62, b.y1 + 1.36, b.y1 + 2.55);
+        shrine.box({ x0: b.x0 + 0.65, x1: b.x1 - 0.65, y0: b.y0 - 0.35, y1: b.y1, z0: b.z1 - 1.1, z1: b.z1 - 0.8 }, () => dark);
+      }
+    }
+    addInk('courtyard:trail', trail);
+    addInk('courtyard:wood-bridges', deck);
+    addInk('courtyard:cedars', cedars);
+    addInk('courtyard:shrine', shrine);
+  }
 
   // ---- walls and their caps ----
   const walls = new Flats(), caps = new Flats();
@@ -349,7 +498,7 @@ export function buildCourtyard(boxes: YardBox[], doors: YardBox[]): Courtyard {
     painted.add(mesh);
   };
   for (const bearing of C.sky.arcs) arcCard('backdrop:yard-sky', C.sky.card, bearing, C.sky.arc, C.sky.radius, C.sky.baseY, C.sky.height, C.sky.segments, C.sky.ink, false, C.order.sky);
-  for (const [bearing, ink, mirror] of C.far.arcs) arcCard('backdrop:yard-far', C.far.card, bearing, C.far.arc, C.far.radius, C.far.topY - C.far.height, C.far.height, C.far.segments, ink, mirror, C.order.far);
+  for (const [bearing, ink, mirror] of C.far.arcs) arcCard('backdrop:yard-far', C.far.card, bearing, C.far.arc, terrain.length ? 120 : C.far.radius, C.far.topY - C.far.height, C.far.height, C.far.segments, ink, mirror, C.order.far);
   root.add(paint(painted));
 
   return {

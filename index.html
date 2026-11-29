@@ -54,6 +54,26 @@
       .btn:focus-visible { outline: 0.18em solid var(--ink); outline-offset: 0.2em; }
       .btn[disabled] { opacity: 0.75; cursor: progress; }
 
+      #journey-hud {
+        position: fixed; z-index: 21; top: calc(14px + env(safe-area-inset-top, 0px));
+        left: calc(14px + env(safe-area-inset-left, 0px)); box-sizing: border-box;
+        max-width: min(33em, calc(100vw - 88px)); padding: 0.55em 0.85em;
+        border-left: 2px solid var(--ink-soft); border-radius: 0.2em;
+        background: rgba(224, 212, 190, 0.92); color: var(--ink);
+        font: 500 clamp(14px, 1.2vw, 18px)/1.35 var(--serif); pointer-events: none;
+      }
+      #journey-hud strong { letter-spacing: 0.06em; }
+      #journey-hud p { margin: 0.15em 0; }
+      #journey-hud p + p { color: var(--ink-soft); font-size: 0.9em; }
+      #journey-hud button { pointer-events: auto; margin-top: 0.3em; padding: 0.35em 0.6em; font-size: 0.85em; }
+      #journey-hud.replaying {
+        top: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        left: 50%; transform: translateX(-50%); text-align: center;
+        display: grid; justify-items: center;
+      }
+      #journey-hud[hidden], #journey-hud [hidden] { display: none !important; }
+      #journey-hud progress { width: 100%; margin-top: 0.45em; accent-color: var(--ink-soft); }
+
       /* The title. Three shapes of screen, one painting (1376x768), whose keep zone is x 17% to 81%:
          wider than the painting   the whole painting, full height, centred; title-wide.webp beside it
          between the two           the painting fills the screen; its sides are cropped, never past the keep zone
@@ -186,7 +206,7 @@
         html.touch #chapters .foot { margin-top: 0.8em; }
       }
       #touch { position: fixed; inset: 0; z-index: 6; pointer-events: none; font-family: var(--serif); color: var(--ink); }
-      #touch[hidden], #touch-pause[hidden], #touch-card[hidden], #touch-turn[hidden] { display: none; }
+      #touch[hidden], #touch .tb[hidden], #touch-pause[hidden], #touch-card[hidden], #touch-turn[hidden] { display: none; }
       #touch .stick { position: absolute; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(32, 32, 30, 0.55);
                       background: rgba(224, 212, 190, 0.3); }
       #touch .stick.sprint { border-color: var(--ink); }

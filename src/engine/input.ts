@@ -12,6 +12,8 @@ export interface InputFrame {
   dash: boolean;   // held state
   sprint: boolean; // held state (explicit — no auto-sprint, so replays/bots control it exactly)
   slash: boolean;  // held state (D-023): the sword. The player starts a slash on its rising edge, in the fixed tick
+  kneel?: boolean; // hold on the ground
+  kick?: boolean;  // starts on the rising edge while airborne
 }
 
 export const NEUTRAL_FRAME: Readonly<InputFrame> = { x: 0, y: 0, jump: false, dash: false, sprint: false, slash: false };
@@ -32,6 +34,8 @@ export const INPUT_CONFIG = {
     // tick, so traces, replays and the bot carry it. Mouse0 is the left button, which src/main.ts hands to
     // pressSlash() only while the mouse is the camera's; no key has that code.
     slash: ['KeyJ', 'Mouse0'],
+    kneel: ['KeyC'],
+    kick: ['KeyE'],
   },
   maxRecordedFrames: 60 * 60 * 30, // 30 minutes at 60Hz; past this, recording stops (warned once)
 };
@@ -44,6 +48,7 @@ export interface PadSource {
   /** screen-relative move intent, x right and y forward; length 0 or 1 */
   move(): { x: number; y: number };
   held(action: 'jump' | 'dash' | 'sprint'): boolean;
+  heldCombat?(action: 'kneel' | 'kick'): boolean;
 }
 
 export class InputSystem {
@@ -60,11 +65,15 @@ export class InputSystem {
   private touch: PadSource | null = null;
   /** A slash press not yet sampled: a tap shorter than a tick, a mouse button, a pad button (pressSlash). */
   private slashLatch = false;
+  private kickLatch = false;
 
   constructor(target: Window) {
-    target.addEventListener('keydown', (e) => this.down.add(e.code));
+    target.addEventListener('keydown', (e) => {
+      this.down.add(e.code);
+      if (!e.repeat && INPUT_CONFIG.bindings.kick.includes(e.code) && !this.heldOff.has('kick')) this.pressKick();
+    });
     target.addEventListener('keyup', (e) => this.down.delete(e.code));
-    target.addEventListener('blur', () => this.down.clear());
+    target.addEventListener('blur', () => { this.down.clear(); this.clearCombatPresses(); });
   }
 
   /** D-022: also read a gamepad, on the live path only (beside the keyboard; never under playback or the override). */
@@ -83,6 +92,16 @@ export class InputSystem {
    */
   pressSlash(): void {
     this.slashLatch = true;
+  }
+
+  /** Retain a kick press that comes and goes between simulation ticks. */
+  pressKick(): void {
+    this.kickLatch = true;
+  }
+
+  /** Discard tap latches after an overlay has owned the controls. */
+  clearCombatPresses(): void {
+    this.slashLatch = this.kickLatch = false;
   }
 
   /** Raw key query, for UI / dev tools (NOT for gameplay — gameplay reads InputFrames). */
@@ -117,7 +136,8 @@ export class InputSystem {
    */
   sample(cameraYaw: number, live = true): InputFrame {
     let frame: InputFrame;
-    const latched = this.slashLatch;
+    const latched = this.slashLatch, kicked = this.kickLatch && !this.heldOff.has('kick');
+    this.kickLatch = false;
     this.slashLatch = false; // a press belongs to the tick after it and to no other
     const queued = this.playbackQueue[this.playbackIndex];
     if (queued) {
@@ -131,6 +151,7 @@ export class InputSystem {
     } else {
       frame = this.sampleKeyboard(cameraYaw);
       if (latched) frame.slash = true;
+      if (kicked) frame.kick = true;
     }
     if (this.recorded.length < INPUT_CONFIG.maxRecordedFrames) {
       this.recorded.push(frame);
@@ -149,6 +170,11 @@ export class InputSystem {
       const key = this.pressed(a), pad = this.pad?.held(a) ?? false, touch = this.touch?.held(a) ?? false;
       return key || pad || touch;
     };
+    const combat = (a: 'kneel' | 'kick'): boolean => {
+      const key = this.pressed(a), pad = this.pad?.heldCombat?.(a) ?? false, touch = this.touch?.heldCombat?.(a) ?? false;
+      return key || pad || touch;
+    };
+    const kneel = combat('kneel'), kick = combat('kick');
     const rx = (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0) + (stick?.x ?? 0) + (thumb?.x ?? 0);
     const ry = (this.held('forward') ? 1 : 0) - (this.held('back') ? 1 : 0) + (stick?.y ?? 0) + (thumb?.y ?? 0);
     const len = Math.hypot(rx, ry);
@@ -164,6 +190,8 @@ export class InputSystem {
       dash: by('dash'),
       sprint: by('sprint'),
       slash: this.pressed('slash'), // the mouse, the pad and the Sword button come through pressSlash
+      ...(kneel ? { kneel } : {}),
+      ...(kick ? { kick } : {}),
     };
   }
 

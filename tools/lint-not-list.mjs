@@ -96,11 +96,24 @@ function srcIndex() {
 }
 const SRC_IDS = srcIndex();
 
+// D-032 allows these named uses in the opening fight and scenic flock.
+const SOURCE_EXCEPTIONS = {
+  attack: {
+    'src/entities/combat-pose.ts': ['AttackStyle', 'enemyAttackClip'],
+    'src/entities/swordsman-model.ts': ['AttackStyle', 'enemyAttackClip'],
+    'src/entities/swordsmen.ts': ['AttackStyle'],
+    'src/systems/fight.ts': ['AttackStyle'],
+  },
+  knockback: { 'src/systems/fight.ts': ['knockback'] },
+  'glide*': { 'src/loaders/courtyard-flock.ts': ['glide'] },
+};
+
 function srcViolations(token) {
   const want = token.split('_').map((w) => w.toLowerCase());
   const prefix = want.at(-1).endsWith('*');
   if (prefix) want[want.length - 1] = want.at(-1).slice(0, -1);
-  return SRC_IDS.filter(({ words: w }) => {
+  return SRC_IDS.filter(({ words: w, file, id }) => {
+    if (SOURCE_EXCEPTIONS[token]?.[file]?.includes(id)) return false;
     for (let i = 0; i + want.length <= w.length; i++) {
       if (want.every((x, k) => (prefix && k === want.length - 1 ? w[i + k].startsWith(x) : w[i + k] === x))) return true;
     }

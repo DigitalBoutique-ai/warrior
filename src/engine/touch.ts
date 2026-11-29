@@ -36,6 +36,8 @@ export const TOUCH = {
     jump: { radius: 40, inset: { x: 70, y: 64 } },
     slash: { radius: 31, inset: { x: 166, y: 50 } },
     dash: { radius: 31, inset: { x: 60, y: 160 } },
+    kneel: { radius: 23, inset: { x: 226, y: 50 } },
+    kick: { radius: 25, inset: { x: 135, y: 129 } },
   },
   /** a touch that begins within this of a button's edge presses it */
   pressPad: 10,
@@ -56,6 +58,9 @@ export const TOUCH = {
     jump: 'Jump',
     dash: 'Dash',
     slash: 'Sword',
+    kneel: 'Kneel',
+    kick: 'Kick',
+    'Replay the fight': 'Replay fight',
     sprint: 'the stick at its edge (hold)',
     Pause: 'The pause button, top right',
     'Back to the title (while paused)': 'Menu, on the pause card',
@@ -78,6 +83,7 @@ export const TOUCH = {
 };
 
 export type TouchButton = keyof typeof TOUCH.buttons;
+type TouchHeld = Exclude<TouchButton, 'slash'>;
 
 /** What the stick says for a thumb at (dx, dy) CSS pixels from the ring's centre, screen axes (y down). */
 export interface StickRead {
@@ -114,8 +120,8 @@ export function readStick(dx: number, dy: number, wasSprinting = false): StickRe
  */
 export class TouchSource {
   private stick: StickRead = readStick(0, 0);
-  private readonly down = { jump: false, dash: false };
-  private readonly tapped = { jump: false, dash: false };
+  private readonly down: Record<TouchHeld, boolean> = { jump: false, dash: false, kneel: false, kick: false };
+  private readonly tapped: Record<TouchHeld, boolean> = { ...this.down };
 
   /** The thumb is on the stick, this far from the ring's centre (CSS pixels, y down). Returns what was read, for drawing the knob. */
   pushStick(dx: number, dy: number): StickRead {
@@ -128,20 +134,22 @@ export class TouchSource {
   }
 
   /** A button went down. `live`: the game is being played right now, so a press shorter than a tick is kept for one. */
-  press(b: 'jump' | 'dash', live: boolean): void {
+  press(b: TouchHeld, live: boolean): void {
     this.down[b] = true;
-    if (live) this.tapped[b] = true;
+    if (live && b !== 'kneel') this.tapped[b] = true;
   }
 
-  release(b: 'jump' | 'dash'): void {
+  release(b: TouchHeld): void {
     this.down[b] = false;
   }
 
   /** Let go of everything: the page lost the fingers (a cancel, a pause, a card, the tab hidden). */
   clear(): void {
     this.releaseStick();
-    this.down.jump = this.down.dash = false;
-    this.tapped.jump = this.tapped.dash = false;
+    for (const action of Object.keys(this.down) as TouchHeld[]) {
+      this.down[action] = false;
+      this.tapped[action] = false;
+    }
   }
 
   // ---------- PadSource ----------
@@ -152,6 +160,14 @@ export class TouchSource {
   /** Read once a tick by the input system: a kept tap is spent by the read. */
   held(action: 'jump' | 'dash' | 'sprint'): boolean {
     if (action === 'sprint') return this.stick.sprint;
+    return this.readButton(action);
+  }
+
+  heldCombat(action: 'kneel' | 'kick'): boolean {
+    return this.readButton(action);
+  }
+
+  private readButton(action: TouchHeld): boolean {
     const v = this.down[action] || this.tapped[action];
     this.tapped[action] = false;
     return v;
@@ -159,6 +175,6 @@ export class TouchSource {
 
   /** Is anything held? For the page (which control to draw pressed), never for the simulation. */
   idle(): boolean {
-    return this.stick.x === 0 && this.stick.y === 0 && !this.down.jump && !this.down.dash && !this.tapped.jump && !this.tapped.dash;
+    return this.stick.x === 0 && this.stick.y === 0 && !Object.values(this.down).some(Boolean) && !Object.values(this.tapped).some(Boolean);
   }
 }

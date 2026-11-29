@@ -47,6 +47,10 @@ export interface TouchHost {
   chapters: (() => void) | null;
   /** is the how-to-play page or the chapter list open over the game? */
   covered(): boolean;
+  /** Detailed controls are available in the courtyard fight. */
+  detailedFight(): boolean;
+  /** Replay overlays own the screen and take no live input. */
+  replaying(): boolean;
   /** a finger touched the screen: the game's words name the touch controls from here on */
   touched(): void;
 }
@@ -120,7 +124,7 @@ export class TouchUi {
       Object.assign(e.style, { width: `${2 * B.radius}px`, height: `${2 * B.radius}px`, right: inset(B.inset.x - B.radius, 'right'), bottom: inset(B.inset.y - B.radius, 'bottom') });
       return e;
     };
-    this.buttons = { jump: make('jump'), slash: make('slash'), dash: make('dash') };
+    this.buttons = { jump: make('jump'), slash: make('slash'), dash: make('dash'), kneel: make('kneel'), kick: make('kick') };
 
     // the pause button stands beside the layer, not in it: it is a real button, pressed as any button is
     const pause = document.createElement('button');
@@ -172,24 +176,35 @@ export class TouchUi {
   /** May a touch that begins now be a control? Only while the game is being played, or in the moment between a fall and standing again. */
   private live(): boolean {
     const s = this.host.state();
-    return s === 'play' || s === 'death';
+    return !this.host.replaying() && (s === 'play' || s === 'death');
   }
 
   /** Call on every state change, and when the how-to-play page or the chapter list opens or shuts. */
   sync(): void {
     const s = this.host.state();
-    const live = s === 'play' || s === 'death';
+    const live = this.live();
     const up = this.upright.matches;
     if (!live) this.letGo();
     this.layer.hidden = !live;
-    this.pauseButton.hidden = s !== 'play';
+    const showCombat = this.host.detailedFight();
+    if (!showCombat && !this.buttons.kneel.hidden) {
+      // Leaving the arena removes the two fight buttons, without releasing a
+      // thumb that is already steering onto the bridge.
+      for (const [id, role] of this.roles) {
+        if (role.kind !== 'button' || (role.button !== 'kneel' && role.button !== 'kick')) continue;
+        this.drop(role);
+        this.roles.set(id, { kind: 'none' });
+      }
+    }
+    this.buttons.kneel.hidden = this.buttons.kick.hidden = !showCombat;
+    this.pauseButton.hidden = !live || s !== 'play';
     // Landscape is how it is played. Upright, a game that is running, paused or loading waits under the notice;
     // the title, the how-to-play page and the chapter list have their own upright layouts and stand over it.
     this.turn.hidden = !(up && (live || s === 'pause' || s === 'loading'));
-    const card = this.turn.hidden && (s === 'pause' || s === 'results') ? s : '';
+    const card = !this.host.replaying() && this.turn.hidden && (s === 'pause' || s === 'results') ? s : '';
     this.card.hidden = !card;
     if (card) this.fillCard(card);
-    if (up && s === 'play') {
+    if (up && s === 'play' && !this.host.replaying()) {
       // after the state change that brought us here has finished telling its listeners
       queueMicrotask(() => {
         if (!this.upright.matches || this.host.state() !== 'play') return;
@@ -246,6 +261,7 @@ export class TouchUi {
     if (Math.hypot(x - c.x, y - c.y) <= TOUCH.stick.reach) return this.holds('stick') ? { kind: 'none' } : { kind: 'stick' };
     let best: TouchButton | null = null, bestGap = TOUCH.pressPad;
     for (const b of Object.keys(this.buttons) as TouchButton[]) {
+      if (this.buttons[b].hidden) continue;
       const p = this.centre(this.buttons[b]);
       const gap = Math.hypot(x - p.x, y - p.y) - TOUCH.buttons[b].radius;
       if (gap <= bestGap) { best = b; bestGap = gap; }

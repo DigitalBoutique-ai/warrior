@@ -16,7 +16,9 @@ import { DevTools, type AirSegment } from './engine/tools';
 import { Player, TUNING } from './entities/player';
 import { LandingMark } from './entities/landing-mark';
 import { Instrument, type InstrumentReport } from './systems/instrument';
-import { nextLevel } from './systems/progression';
+import { entryLevel, JOURNEY_ENTRY_ID, nextLevel } from './systems/progression';
+import { FightDirector } from './systems/fight-director';
+import { FIGHT_REPLAY_KEY, JourneyHud } from './ui/journey-hud';
 import { buildLevel, bundledLevelSources, fetchLevelFresh, levelIndex, loadLevel, parseLevel, prepareLevel, MANIFEST, type LevelData, type LevelInstance, type PreparedLevel, type Vec3 } from './loaders/level';
 import { ACCENT_CANDIDATES, ACCENT_HEX, configureAssetLoaders, getAccent, getKtx2Support, getLoadedAsset, preloadAssets, setAccent, switchAccent, type Ktx2Support } from './loaders/assets';
 import paletteJson from '../reference/palette.json';
@@ -32,10 +34,10 @@ import { TouchUi, type TouchHost } from './ui/touch-ui';
 import { SlashArc } from './entities/slash';
 import { Swordsmen, type SwordsmanSnapshot } from './entities/swordsmen';
 import { SWORDSMAN } from './entities/swordsman-model';
-import { FIGHT, goalCounts, stepGate, windupSec, type FightEvent, type WarriorView } from './systems/fight';
+import { FIGHT, GATE, goalCounts, stepGate, windupSec, type FightEvent, type WarriorView } from './systems/fight';
 
 export const GAME_RULES = {
-  startLevel: '01-lower-stair', // D-014: a player meets chapter 1; the gym is a test fixture (?level=00-gym)
+  startLevel: JOURNEY_ENTRY_ID, // a fallback if no entry could be derived from the index
   respawnDelaySec: 0.8,     // time spent in `death` before respawning
   checkpointRadius: 2.0,    // m (horizontal) to activate a checkpoint
   goalHeightTolerance: 2.0, // m vertical slack when testing the goal radius
@@ -71,6 +73,12 @@ interface DevHook {
 }
 
 /** Playtest API (tools/harness). Exists only in `--mode harness` builds AND with ?harness=1. */
+export interface FightReplaySnapshot {
+  available: boolean;
+  playing: boolean;
+  progress: number;
+}
+
 export interface HarnessSnapshot {
   tick: number;
   frame: number;
@@ -88,6 +96,10 @@ export interface HarnessSnapshot {
   /** D-023: seconds into the warrior's slash, or null; and how many slashes have started */
   slash: number | null;
   slashes: number;
+  kneeling: boolean;
+  kickTime: number | null;
+  kicks: number;
+  fightReplay: FightReplaySnapshot;
   /** D-026: the level's gate, 0 shut to 1 open; null on a level with no gate */
   gate: number | null;
   /** fixed ticks that consumed an input frame (every executed tick except `death` ticks) */
@@ -231,6 +243,10 @@ export interface TouchProbeSnapshot {
   yawDeg: number;
   pitchDeg: number;
   slashes: number;
+  kneeling: boolean;
+  kickTime: number | null;
+  kicks: number;
+  fightReplay: FightReplaySnapshot;
   enemies: SwordsmanSnapshot[];
   deaths: number;
   /** whose words the page speaks in: the keyboard's, the pad's or the touch controls' */
@@ -338,7 +354,9 @@ async function boot(): Promise<void> {
   // D-014: ?level=<id> is honoured in normal play too (a dev affordance: no default, golden or CI changes).
   // Only a level-file-shaped id is accepted, so the param can never point the fetch anywhere but levels/.
   const levelParam = new URLSearchParams(location.search).get('level');
-  const levelId = (levelParam && /^[0-9a-z-]+$/.test(levelParam) ? levelParam : null) || GAME_RULES.startLevel;
+  const levelId = levelParam && /^[0-9a-z-]+$/.test(levelParam)
+    ? levelParam
+    : entryLevel(await levelIndex())?.id ?? GAME_RULES.startLevel;
   // D-014 fix 3: the level the menu starts, and the one finishing it leads to (null after the last
   // chapter). Derived from the levels' own `chapter` field (src/systems/progression.ts).
   let currentId = levelId;
@@ -360,9 +378,13 @@ async function boot(): Promise<void> {
 
   // D-022: a gamepad. It does not exist in the harness's test mode.
   const pad = HARNESS_MODE ? null : new Gamepad();
-  if (pad) input.setPad({ move: () => pad.move(), held: (a) => pad.held(a) });
+  if (pad) input.setPad({ move: () => pad.move(), held: (a) => pad.held(a), heldCombat: (a) => pad.held(a) });
   // D-023: the level's swordsmen, or null on a level with none (every level but chapter 1)
   let enemies: Swordsmen | null = null;
+  const isJourney = (): boolean => level?.data.id === JOURNEY_ENTRY_ID;
+  let courtyardClearSaved = false;
+  let courtyardGateEndX = Infinity;
+  const outsideCourtyard = (x: number): boolean => x > courtyardGateEndX;
   /** D-026: the gate of a level whose goal waits, 0 shut to 1 open. Derived every tick from who is standing. */
   let gateShare = 0;
   const NOBODY: readonly { mode: 'fallen' }[] = [];
@@ -388,14 +410,62 @@ async function boot(): Promise<void> {
    * input frame, so this only hands the press to the input system; the sound tap hears the slash start.
    */
   const slash = (): void => {
-    if (!player || !state.is('play') || shell?.helpOpen) return;
+    if (!player || !state.is('play') || director.playing || shell?.helpOpen) return;
     input.pressSlash();
   };
 
   const landingMark = new LandingMark(physics);
   landingMark.mesh.userData['translates'] = 'player'; // follows the player's ground point (D-010)
   renderer.scene.add(landingMark.mesh);
-  const camRig = new SpringArmCamera(renderer.camera, (o, d, max) => physics.castRay(o, d, max, player?.collider)?.distance ?? null);
+  const cameraRay = (o: THREE.Vector3, d: THREE.Vector3, max: number): number | null =>
+    physics.castRay(o, d, max, player?.collider)?.distance ?? null;
+  const camRig = new SpringArmCamera(renderer.camera, cameraRay);
+  const director = new FightDirector(renderer.camera, cameraRay);
+  const fightReplaySnapshot = (): FightReplaySnapshot => ({
+    available: director.available,
+    playing: director.playing,
+    progress: director.replayProgress,
+  });
+  const focusFeet = new THREE.Vector3();
+  const closestFoe = (feet: THREE.Vector3): Swordsmen['sims'][number] | null => {
+    let foe: Swordsmen['sims'][number] | null = null;
+    let nearest = FIGHT.swordsman.keepRange ** 2;
+    for (const sim of enemies?.sims ?? []) {
+      if (sim.mode === 'guard' || sim.mode === 'patrol' || sim.mode === 'return' || sim.mode === 'fallen') continue;
+      const d = (sim.x - feet.x) ** 2 + (sim.ground.y - feet.y) ** 2 + (sim.z - feet.z) ** 2;
+      if (d > nearest) continue;
+      nearest = d;
+      foe = sim;
+    }
+    return foe;
+  };
+  const stopReplayInput = (): void => {
+    journeyHud?.releaseReplayFocus();
+    input.clearCombatPresses();
+    for (const action of ['jump', 'dash', 'slash', 'kick', 'kneel'] as const) {
+      input.holdOff(action);
+      pad?.holdOff(action);
+    }
+    touch?.sync();
+  };
+  let releasingPointerForReplay = false;
+  const stopReplay = (): void => {
+    director.stop();
+    stopReplayInput();
+  };
+  const toggleReplay = (): void => {
+    if (director.playing) {
+      stopReplay();
+      return;
+    }
+    if (!isJourney() || !state.is('play', 'results') || shell?.helpOpen || shell?.chaptersOpen || overlay.visible || tools.freeCamActive) return;
+    if (director.start()) {
+      input.clearCombatPresses();
+      landingMark.mesh.visible = false;
+      showTeach(null);
+      touch?.sync();
+    }
+  };
   // D-015d pitch assist ships ON (B-18); ?pitchassist=off is the comparison, as ?landingmark=off is.
   camRig.assistEnabled = new URLSearchParams(location.search).get('pitchassist') !== 'off';
   // CAMERA-WALL-ZOOM: the pivot is held in the open; ?pivothold=off is the comparison the camera-room stage must see fail.
@@ -413,6 +483,7 @@ async function boot(): Promise<void> {
 
   // ---------- level lifecycle ----------
   const install = (data: PreparedLevel): void => {
+    director.stop();
     level?.dispose();
     level = buildLevel(data, physics);
     document.body.dataset['level'] = data.id; // D-014: which level a PLAYER reached (read by REACHABLE; never rendered)
@@ -437,6 +508,13 @@ async function boot(): Promise<void> {
       enemies.root.userData['translates'] = 'enemy'; // NOT #18: a swordsman may translate (D-023)
       renderer.scene.add(enemies.root);
     }
+    director.setActors(player.mesh, data.id === JOURNEY_ENTRY_ID ? enemies?.root ?? null : null);
+    courtyardClearSaved = false;
+    courtyardGateEndX = Math.max(-Infinity, ...data.geometry.flatMap((g) => {
+      if (g.tag !== GATE.doorTag) return [];
+      const width = typeof g.scale === 'number' ? g.scale : g.scale?.[0] ?? 0;
+      return [g.pos[0] + width / 2];
+    }));
     gateShare = 0;
     gateTick(0, true); // D-026: a level starts with its gate shut
     paintLayer.refresh();
@@ -517,7 +595,7 @@ async function boot(): Promise<void> {
     deaths++;
     deathByCut = cut;
     lastDeath = [f.x, f.y, f.z];
-    if (player) player.slashTime = null; // D-023: a slash in the air ends with the attempt (the player is not stepped again until the respawn)
+    player?.cancelCombat();
     if (teach) {
       teach.died([f.x, f.y, f.z], cut, foesNow()); // D-025: a miss at the place it happened; reads, writes nothing
       showTeach(null);
@@ -538,7 +616,13 @@ async function boot(): Promise<void> {
         // index is derived from the append-only checkpointLog, so walking back through an earlier
         // torii logs nothing new and moves nothing. No new state.
         const furthest = checkpointLog.length ? Math.max(...checkpointLog) : -1;
-        if (i >= furthest) respawn = { pos: c.pos, facing: c.facing ?? respawn.facing };
+        if (i >= furthest) {
+          respawn = { pos: c.pos, facing: c.facing ?? respawn.facing };
+          if (!courtyardClearSaved && isJourney() && outsideCourtyard(c.pos[0]) && enemies?.allDown()) {
+            courtyardClearSaved = true;
+            touch?.sync();
+          }
+        }
         if (!checkpointLog.includes(i)) checkpointLog.push(i);
       }
     });
@@ -546,7 +630,7 @@ async function boot(): Promise<void> {
     // D-026: win is still arriving, but where the level says so the arrival waits for every swordsman to be down
     if (Math.hypot(f.x - g.pos[0], f.z - g.pos[2]) < (g.radius ?? GAME_RULES.goalRadiusDefault) && Math.abs(f.y - g.pos[1]) < GAME_RULES.goalHeightTolerance &&
         goalCounts(g.once_clear, enemies?.sims ?? NOBODY)) {
-      player.slashTime = null; // D-023: nor does one hang over the results: no tick follows to finish it
+      player.cancelCombat();
       state.transition('results');
     }
   };
@@ -555,7 +639,11 @@ async function boot(): Promise<void> {
   /** What a swordsman is told about the warrior this tick. absent: between a death and the respawn. */
   const warriorView = (p: Player, present: boolean): WarriorView => {
     const f = p.feet(tmpFeet);
-    return { present, x: f.x, y: f.y, z: f.z, facing: p.facing, cutting: present && p.cutting(), slashId: p.slashCount };
+    return {
+      present, x: f.x, y: f.y, z: f.z, facing: p.facing,
+      cutting: present && p.cutting(), slashId: p.slashCount,
+      kicking: present && p.kicking(), kickId: p.kickCount, kneeling: p.kneeling, detailed: isJourney(),
+    };
   };
   const NO_FIGHT: FightEvent[] = [];
 
@@ -581,13 +669,14 @@ async function boot(): Promise<void> {
   let hands: 'keys' | 'pad' | 'touch' = 'keys';
   /** Put what the rule says on the page. The key carries whose keys it is written in, so a change of hands rebuilds it. */
   const showTeach = (shown: TeachShown | null): void => {
+    if (isJourney() && enemies && !enemies.allDown()) shown = null; // the courtyard panel owns first-fight prompts
     shell?.showTeach(shown ? `${shown.line}|${hands}` : null, shown?.line ?? null, shown?.spot ?? null);
   };
   // D-027: the touch stage's log of played ticks. Only ever filled in a harness build's probe page.
   const probeLog: TouchProbeTick[] = [];
 
   const onFixedUpdate = (dt: number): void => {
-    if (!level || !player) return;
+    if (!level || !player || director.playing) return;
     worldTick++; // every executed tick advances the world: play, death, or an explicit frame step
     if (state.is('death')) {
       // D-004: the world runs while you are dead. Pose it and step physics (kinematic bodies follow);
@@ -599,8 +688,10 @@ async function boot(): Promise<void> {
       if (--deathTicksLeft <= 0) {
         const [x, y, z] = respawn.pos;
         player.teleport({ x, y, z }, respawn.facing * DEG2RAD);
-        enemies?.reset(); // D-023: a fallen swordsman comes back when the warrior does
-        gateTick(dt, true); // D-026: and the gate is shut again with them
+        // The outdoor checkpoint commits the arena clear. Falling at a bridge
+        // keeps the cleared gate and resumes at the latest torii.
+        if (!courtyardClearSaved) enemies?.reset();
+        gateTick(dt, true);
         camRig.snap(player.feet(tmpFeet), player.facing);
         state.transition('play');
         tap?.respawned(checkpointLog.length);
@@ -610,7 +701,8 @@ async function boot(): Promise<void> {
       return;
     }
     profiler.begin('gameplay');
-    const frame = input.sample(camRig.yaw, !tools.freeCamActive);
+    let frame = input.sample(camRig.yaw, !tools.freeCamActive);
+    if (!isJourney() && (frame.kneel || frame.kick)) frame = { ...frame, kneel: false, kick: false };
     inputTicks++;
     level.fixedUpdate(worldTime(), dt);
     player.fixedUpdate(dt, frame);
@@ -662,12 +754,25 @@ async function boot(): Promise<void> {
 
   const onRender = (alpha: number, frameDt: number): void => {
     if (pad) padFrame(pad, frameDt);
+    if (director.playing && overlay.visible) stopReplay();
+    if (director.playing) {
+      if (director.playFrame(frameDt)) {
+        if (!skipRender) {
+          renderer.render();
+          paintLayer.render();
+          drawJourneyHud(null);
+        }
+        return;
+      }
+      stopReplayInput();
+    }
     profiler.begin('animation');
     level?.render(alpha);
     player?.render(alpha);
     if (player && level) landingMark.update(player, level.data.bounds.min[1]);
     profiler.end('animation');
 
+    let foe: Swordsmen['sims'][number] | null = null;
     if (cameraOverride) {
       renderer.camera.position.set(...cameraOverride.pos);
       renderer.camera.lookAt(...cameraOverride.target);
@@ -675,6 +780,11 @@ async function boot(): Promise<void> {
       tmpFeet.copy(player.mesh.position);
       tmpFeet.y -= player.feetOffset();
       camRig.update(frameDt, tmpFeet, state.simulating() ? player.vel : ZERO, player.facing);
+      if (isJourney()) {
+        foe = state.is('play') ? closestFoe(tmpFeet) : null;
+        if (foe) focusFeet.set(foe.x, foe.ground.y, foe.z);
+        director.updateShot(frameDt, tmpFeet, foe ? focusFeet : null);
+      }
     }
     tools.update(frameDt);
     if (level) level.debugRoot.visible = overlay.visible;
@@ -685,15 +795,17 @@ async function boot(): Promise<void> {
 
     profiler.begin('render');
     if (!skipRender) {
+      if (isJourney() && !cameraOverride && !tools.freeCamActive) director.capture(worldTick, !!foe);
       renderer.render();
       paintLayer.render();
+      drawJourneyHud(foe);
     }
     profiler.end('render');
     overlay.update(frameDt);
     profiler.endFrame();
   };
 
-  const loop = new GameLoop({ onFixedUpdate, onRender, shouldSimulate: () => state.worldRunning() });
+  const loop = new GameLoop({ onFixedUpdate, onRender, shouldSimulate: () => state.worldRunning() && !director.playing });
 
   const raycaster = new THREE.Raycaster();
   // The H2.5 feel test's three switches, live in the ~ panel (numbers only, so accent is an index into
@@ -791,6 +903,7 @@ async function boot(): Promise<void> {
             ['Start, and the next chapter', [GAME_RULES.keys.start]],
             ['How to play', [SHELL.keys.help]],
             ['Chapters (from the title, or this page)', [SHELL.keys.chapters]],
+            ['Replay the fight', [FIGHT_REPLAY_KEY]],
             ...(audio ? [['Sound on and off', [AUDIO.keys.mute]], ['Quieter, louder', [AUDIO.keys.quieter, AUDIO.keys.louder]]] as const : []),
           ],
           pad: GAMEPAD.labels,
@@ -803,6 +916,35 @@ async function boot(): Promise<void> {
           : null,
       })
     : null;
+  const journeyHud = shell ? new JourneyHud(toggleReplay) : null;
+  const drawJourneyHud = (foe: Swordsmen['sims'][number] | null): void => {
+    if (!journeyHud) return;
+    const shown = isJourney() && state.is('play', 'results') && !shell?.helpOpen && !shell?.chaptersOpen;
+    const replayReady = director.available;
+    if (director.playing) {
+      journeyHud.draw({ shown, title: 'Slow-motion fight replay', instruction: 'Watch the last exchange.', replayReady, progress: director.replayProgress, hands });
+      return;
+    }
+    const x = player?.mesh.position.x ?? 0, z = player?.mesh.position.z ?? 0;
+    const clear = enemies?.allDown() ?? false;
+    if (!clear) {
+      const controls = hands === 'touch' ? 'Sword · Hold Kneel · Jump, then Kick' : hands === 'pad'
+        ? 'X sword · Hold LT to kneel · A then RB to kick'
+        : `${keyName(INPUT_CONFIG.bindings.slash[0]!)} sword · Hold ${keyName(INPUT_CONFIG.bindings.kneel[0]!)} to kneel · ${keyName(INPUT_CONFIG.bindings.jump[0]!)} then ${keyName(INPUT_CONFIG.bindings.kick[0]!)} to kick`;
+      const instruction = foe?.mode === 'windup'
+        ? foe.style === 'sweep' ? 'A sweeping cut is coming. Kneel.' : 'An overhead cut is coming. Move clear.'
+        : 'Defeat the swordsmen to open the far gate.';
+      journeyHud.draw({ shown, title: 'Courtyard', instruction, controls, replayReady, hands });
+    } else if (state.is('results')) {
+      journeyHud.draw({ shown, title: 'Cedar Shrine reached', instruction: 'The opening journey is complete.', replayReady, hands });
+    } else if (!outsideCourtyard(x)) {
+      journeyHud.draw({ shown, title: 'Courtyard cleared', instruction: 'Through the far gate, onto the timber bridge.', replayReady, hands });
+    } else if (z <= -15 && z > -26 && x >= 66) {
+      journeyHud.draw({ shown, title: 'Two ways to the shrine', instruction: 'Facing the shrine: covered bridge left, rope bridge right.', replayReady, hands });
+    } else {
+      journeyHud.draw({ shown, title: 'Cedar trail', instruction: z <= -53 ? 'Follow the torii to the shrine.' : 'Follow the timber crossings to the shrine.', replayReady, hands });
+    }
+  };
   if (shell) {
     errorBanner.style.zIndex = '50'; // above the title: a level that fails to load must be seen
     void bundledLevelSources().then((s) => { chapters = chaptersFrom(s); shell.refreshHelp(); });
@@ -850,7 +992,15 @@ async function boot(): Promise<void> {
   // D-022: the pad's buttons that are not moves, once a render frame. The moves go through the input system.
   function padFrame(p: Gamepad, frameDt: number): void {
     p.poll();
-    if (p.active()) hands = 'pad'; // D-025: a teach line names the pad's buttons from here on, until a key is pressed
+    if (director.playing) {
+      if (p.pressed('replay') || p.pressed('back') || p.pressed('pause')) stopReplay();
+      return;
+    }
+    if (p.active()) hands = 'pad';
+    if (p.pressed('replay') && isJourney() && state.is('play', 'results')) {
+      toggleReplay();
+      return;
+    } // D-025: a teach line names the pad's buttons from here on, until a key is pressed
     if (shell?.chaptersOpen) {
       // D-025: the chapter list. The stick or the D-pad moves between chapters, A (or Start) chooses the one in
       // focus, and B, Back or Y shuts the list. startChapter holds A off, as Play does: choosing is not a jump.
@@ -885,6 +1035,19 @@ async function boot(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     const k = GAME_RULES.keys;
     hands = 'keys'; // D-025: a teach line names the keyboard's keys again
+    if (director.playing) {
+      if (!e.repeat && (e.code === 'Escape' || e.code === FIGHT_REPLAY_KEY)) {
+        releasingPointerForReplay = e.code === 'Escape' && document.pointerLockElement === renderer.canvas;
+        stopReplay();
+        e.preventDefault();
+      }
+      return;
+    }
+    if (!e.repeat && e.code === FIGHT_REPLAY_KEY && !overlay.visible && isJourney() && state.is('play', 'results') && !shell?.helpOpen && !shell?.chaptersOpen) {
+      toggleReplay();
+      e.preventDefault();
+      return;
+    }
     if (audio) {
       audio.nudge();
       if (!e.repeat && e.code === AUDIO.keys.mute) audio.setMuted(!audio.muted);
@@ -912,15 +1075,27 @@ async function boot(): Promise<void> {
     // D-027: a finger has no pointer to lock, and a phone's browser may have no such call. (The touch controls
     // also prevent the tap's click from ever being made; this is for a touch they did not see.)
     if ((e as PointerEvent).pointerType === 'touch' || typeof renderer.canvas.requestPointerLock !== 'function') return;
-    if (state.is('play') && !overlay.visible) void renderer.canvas.requestPointerLock();
+    if (state.is('play') && !director.playing && !overlay.visible) void renderer.canvas.requestPointerLock();
   });
   document.addEventListener('mousemove', (e) => {
-    if (document.pointerLockElement !== renderer.canvas) return;
+    if (document.pointerLockElement !== renderer.canvas || director.playing) return;
     if (tools.freeCamActive) tools.addFreeLook(e.movementX, e.movementY);
     else camRig.addLook(e.movementX, e.movementY);
   });
   document.addEventListener('pointerlockchange', () => {
-    if (!document.pointerLockElement && state.is('play') && !overlay.visible) state.transition('pause');
+    if (document.pointerLockElement) {
+      releasingPointerForReplay = false;
+      return;
+    }
+    if (director.playing) {
+      stopReplay();
+      return;
+    }
+    if (releasingPointerForReplay) {
+      releasingPointerForReplay = false;
+      return;
+    }
+    if (state.is('play') && !overlay.visible) state.transition('pause');
   });
 
   // ---------- touch controls (D-027) ----------
@@ -944,6 +1119,8 @@ async function boot(): Promise<void> {
     help: shell ? () => shell.openHelp() : null,
     chapters: shell ? () => shell.openChapters(true) : null,
     covered: () => !!shell && (shell.helpOpen || shell.chaptersOpen),
+    detailedFight: () => isJourney() && !courtyardClearSaved,
+    replaying: () => director.playing,
     touched: () => { hands = 'touch'; },
   };
   if (__HARNESS__ && TOUCH_PROBE) {
@@ -974,6 +1151,7 @@ async function boot(): Promise<void> {
           if (v || broken !== 'stuck') kept[a] = v;
           return kept[a];
         },
+        heldCombat: (a) => broken !== a && source.heldCombat(a),
       });
     } else input.setTouch(source);
     shell?.standOver(touch.overlays);
@@ -1038,6 +1216,10 @@ async function boot(): Promise<void> {
       enemies: enemies?.snapshot() ?? [],
       slash: player?.slashTime ?? null,
       slashes: player?.slashCount ?? 0,
+      kneeling: player?.kneeling ?? false,
+      kickTime: player?.kickTime ?? null,
+      kicks: player?.kickCount ?? 0,
+      fightReplay: fightReplaySnapshot(),
       gate: level?.doors ? gateShare : null,
     });
     // Fixed simulated clock: exactly one tick per frame, frameDt is always loop.dt, alpha 0.
@@ -1048,7 +1230,7 @@ async function boot(): Promise<void> {
     // the bot's renderEvery had no effect (found on PR 29: phase-sweep 70-84% of a level job, all of it drawing).
     const advance = (n: number, renderEvery = 1, renderLast = true): HarnessSnapshot => {
       for (let i = 0; i < n; i++) {
-        if (state.worldRunning()) loop.stepOnce();
+        if (state.worldRunning() && !director.playing) loop.stepOnce();
         skipRender = !((renderLast && i === n - 1) || (renderEvery > 0 && loop.frameCount % renderEvery === 0));
         onRender(0, loop.dt);
         loop.frameCount++;
@@ -1071,14 +1253,26 @@ async function boot(): Promise<void> {
       setInput: (frame) => input.setOverride(frame),
       respawnAt: (pos, facing, tick) => {
         if (!level || !player) return snapshot();
+        director.setActors(player.mesh, isJourney() ? enemies?.root ?? null : null);
         if (state.is('results') || state.is('menu')) state.transition('loading');
         if (state.is('loading') || state.is('death') || state.is('pause')) state.transition('play');
         worldTick = tick;
         deathTicksLeft = 0;
         level.snapTo(worldTime(), loop.dt);
         player.teleport({ x: pos[0], y: pos[1], z: pos[2] }, facing * DEG2RAD);
-        enemies?.reset(); // as a real respawn does (D-023)
-        gateTick(loop.dt, true); // and its gate is shut again (D-026)
+        enemies?.reset();
+        courtyardClearSaved = isJourney() && outsideCourtyard(pos[0]) &&
+          level.data.checkpoints.some((c) => c.pos.every((v, i) => v === pos[i]));
+        if (courtyardClearSaved) {
+          // The exterior phase fixture starts at a checkpoint the player can
+          // only have reached after clearing the arena. Recreate that state.
+          for (const foe of enemies?.sims ?? []) {
+            foe.mode = 'fallen';
+            foe.hits = FIGHT.swordsman.hitsToFall;
+          }
+          gateShare = 1;
+        }
+        gateTick(loop.dt, true);
         respawn = { pos, facing };
         camRig.snap(player.feet(tmpFeet), player.facing);
         checkpointLog = [];
@@ -1407,6 +1601,10 @@ async function boot(): Promise<void> {
           yawDeg: camRig.yaw * RAD2DEG,
           pitchDeg: camRig.viewPitch() * RAD2DEG,
           slashes: player?.slashCount ?? 0,
+          kneeling: player?.kneeling ?? false,
+          kickTime: player?.kickTime ?? null,
+          kicks: player?.kickCount ?? 0,
+          fightReplay: fightReplaySnapshot(),
           enemies: enemies?.snapshot() ?? [],
           deaths,
           hands,

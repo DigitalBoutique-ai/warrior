@@ -51,8 +51,8 @@
     },
     {
       "asset": "prim_box",
-      "pos": [48, -0.4, 0],
-      "scale": [16, 15.2, 7]
+      "pos": [48, 0.125, 0],
+      "scale": [16, 16.25, 7]
     },
     {
       "asset": "prim_box",
@@ -95,11 +95,15 @@
     },
     {
       "asset": "kit_torii",
-      "pos": [44, 7.2, 0]
+      "pos": [44, 8.25, 0]
     },
     {
       "asset": "kit_torii",
       "pos": [62, 10, 0]
+    },
+    {
+      "asset": "kit_torii",
+      "pos": [80.5, 10, 0]
     },
     {
       "asset": "kit_torii",
@@ -131,11 +135,11 @@
     },
     {
       "asset": "kit_rock_mass",
-      "pos": [44, 5, -5.7]
+      "pos": [44, 6.05, -5.7]
     },
     {
       "asset": "kit_rock_mass",
-      "pos": [49, 5, -5.7]
+      "pos": [49, 6.05, -5.7]
     },
     {
       "asset": "kit_rock_mass",
@@ -237,10 +241,10 @@
     {
       "id": "guard-patrol",
       "type": "swordsman",
-      "pos": [78.8, 10, -2.3],
+      "pos": [76.5, 10, -2.3],
       "facing": 180,
       "patrol": [
-        [78.8, 10, 2.3]
+        [76.5, 10, 2.3]
       ]
     },
     {
@@ -256,11 +260,15 @@
       "facing": -90
     },
     {
-      "pos": [46, 7.2, 0],
+      "pos": [46, 8.25, 0],
       "facing": -90
     },
     {
       "pos": [64, 10, 0],
+      "facing": -90
+    },
+    {
+      "pos": [79.6, 10, 0],
       "facing": -90
     },
     {
@@ -300,24 +308,24 @@
       "note": "first wall jump: off a 3.25u wall 1.5u back (under the camera arm), +3.75 onto a 1u shelf, over floor (OQ-062)"
     },
     {
-      "pos": [42, 7.2, 0],
+      "pos": [42, 8.25, 0],
       "via": "ground",
-      "note": "off the ledge"
+      "note": "off the ledge and onto the shelf"
     },
     {
-      "pos": [46, 7.2, 0],
+      "pos": [46, 8.25, 0],
       "via": "ground",
       "note": "T2"
     },
     {
-      "pos": [52, 7.2, 0],
+      "pos": [54, 8.25, 0],
       "via": "ground",
-      "note": "4u short of the face: a double needs its first apex before the face"
+      "note": "2u short of the single-jump wall"
     },
     {
       "pos": [58, 10, 0],
-      "via": "double",
-      "note": "the first double: +2.8 (D-017: double maxRise 2.9), a jump short. Over floor"
+      "via": "jump",
+      "note": "one held jump up the +1.75 face, over floor"
     },
     {
       "pos": [64, 10, 0],
@@ -333,12 +341,12 @@
     {
       "pos": [81.5, 10, 0],
       "via": "ground",
-      "note": "edge of the gap"
+      "note": "takeoff near the first double-jump checkpoint"
     },
     {
       "pos": [89.5, 10, 0],
       "via": "double",
-      "note": "gap 6, past a jump: the double over the void"
+      "note": "gap 6 across level ground: double jump, with a checkpoint at takeoff"
     },
     {
       "pos": [92, 10, 0],
@@ -353,7 +361,7 @@
     {
       "pos": [100, 11.5, 0],
       "via": "ground",
-      "note": "T4"
+      "note": "T5"
     },
     {
       "pos": [115, 11.5, 0],

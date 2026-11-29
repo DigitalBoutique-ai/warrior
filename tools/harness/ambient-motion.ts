@@ -21,6 +21,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { JOURNEY_ENTRY_ID } from '../../src/systems/progression.ts';
 import { Stage, guard, openGame, type Ctx, type StageResult } from './lib.ts';
 
 const SAMPLES = 10, TICKS_PER_SAMPLE = 60, EPS = 1e-4; // 10 s at 60 Hz; EPS: float noise in getWorldPosition, far below any visible motion
@@ -48,10 +49,14 @@ export async function ambientMotion(ctx: Omit<Ctx, 'levelId' | 'level' | 'segmen
           }
         }
         const moved = first.filter((o) => (max.get(o.id) ?? 0) > EPS);
-        const ambient = moved.filter((o) => !o.tag);
+        const ambient = moved.filter((o) => !o.tag || (o.tag === 'flock' && level.id !== JOURNEY_ENTRY_ID));
+        if (level.id === JOURNEY_ENTRY_ID) {
+          const birds = moved.filter((o) => o.tag === 'flock' && /\/scenic-crow-\d+\/body$/.test(o.name));
+          st.check('the courtyard flock flies in the real game', birds.length === 3, `${birds.length} visible crow bodies changed position`);
+        }
         taggedMovers += moved.length - ambient.length;
         st.check(
-          `${level.id}: nothing translates except the player, hazards and platforms`,
+          `${level.id}: only designated gameplay actors and the courtyard flock translate`,
           ambient.length === 0,
           ambient.length
             ? ambient.slice(0, 4).map((o) => `${o.name} moved ${max.get(o.id)!.toFixed(3)} u`).join('; ')
