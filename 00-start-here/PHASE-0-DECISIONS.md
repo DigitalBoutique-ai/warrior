@@ -2037,3 +2037,17 @@ The post harness now verifies depth and dark mass on the actual drawn cliff. The
 that flat cards cover hidden rock is superseded. See MEASUREMENTS “3D cliff walls”.
 
 implemented_by: 539a703 (solid cliff, render budgets and visual checks)
+
+
+## D-032 — finish the first playable courtyard-to-shrine route. Updates Q1, Q4, Q5, and D-026. PROVISIONAL
+
+Tim requested a continuous opening with the courtyard fight and visible flying crows, wooden
+bridges, a route choice, close-up combat, kneeling and jump kicks on C/E, and slow-motion replays.
+The opening route has one level and one result screen at the shrine; it starts inside the existing
+courtyard and its gate opens on a combat clear. The covered path and the rope shortcut rejoin
+before the same final checkpoint. The mountain campaign remains a separate selectable sequence.
+
+The scenic flock is a narrow exception to the ambient motion rule. Its flight is distinct from
+the hazard-timed crow cue. The combat camera follows only live encounters in the new slice.
+Replay plays a recorded exchange and does not run simulation or recalculate hits. The existing
+measured movement budgets still apply to traversal.

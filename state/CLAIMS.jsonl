@@ -271,3 +271,9 @@
 {"id":"CH4-INK","agent":"ch4-ink","ts":"2026-11-13T23:33:27.764Z","released":true}
 {"id":"B-52","agent":"codex-walls-3d","ts":"2026-11-29T14:53:07.133Z","ttl_min":90}
 {"id":"B-52","agent":"codex-walls-3d","ts":"2026-11-29T15:04:36.957Z","released":true}
+{"id":"SINGLE-JUMP-WALLS","agent":"codex","ts":"2026-11-29T15:49:06.895Z","ttl_min":90}
+{"id":"CEDAR-SHRINE-SLICE","agent":"codex","ts":"2026-11-29T17:23:22.978Z","ttl_min":180}
+{"id":"CEDAR-SHRINE-SLICE","agent":"codex","ts":"2026-11-29T17:39:53.151Z","released":true}
+{"id":"SINGLE-JUMP-WALLS","agent":"codex","ts":"2026-11-29T17:39:53.236Z","released":true}
+{"id":"CEDAR-SHRINE-SLICE","agent":"codex","ts":"2026-11-29T22:40:06.482Z","ttl_min":90}
+{"id":"CEDAR-SHRINE-SLICE","agent":"codex","ts":"2026-11-29T22:40:38.400Z","released":true}

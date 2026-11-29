@@ -5,11 +5,12 @@ The output of Phase 0 (P0.1). Every line below traces to a closed entry in
 one disagree, that one wins and this one has a bug. The look is governed by
 [`STYLE-BIBLE.md`](STYLE-BIBLE.md); movement numbers by [`MEASUREMENTS.md`](MEASUREMENTS.md).
 
-**The 20-second test:** *A browser platformer in sumi-e ink. You climb a cliff mountain in four
-chapters, running and jumping along the seam between dark rock and bright cloud. Vermilion torii
-show you where to go; a crow lifting off tells you when. Die, and you are back at the last torii in
-under a second. Reach the summit, then cross the walled courtyard beyond it past three swordsmen
-(chapter 5, D-026), and you have won. About ten minutes.*
+**The 20-second test (D-032):** *Start in a courtyard square with circling crows
+and three swordsmen. Learn the sword, kneel, and airborne kick. Clear the gate,
+cross timber to the cedar grove, and choose the covered bridge or the rope
+shortcut to the shrine. The route is one continuous scene with one finish.*
+The original four mountain chapters and courtyard campaign are still available
+from Chapters.
 
 ---
 
@@ -24,10 +25,14 @@ No story systems hang off it. It is framing, not a mechanic.*
 
 ## 2. Core verb: leap / traversal (Q1)
 
+D-032 adds a closer camera and kneel/airborne kick to the opening fight. Holding C
+kneels, Space followed by E performs an airborne kick, and J keeps the sword.
+R can replay a recent fight in slow motion; this plays recorded poses and the
+fight resumes from the same simulation tick afterward.
+
 Not a chase, and not combat beyond one fenced exception (D-023, ruled by Tim): the swordsman, fought with the
 sword slash in the fixed tick, on his own ground, with no route to choose and no random number. Every level's
-test stays a deterministic, replayable path, the fight included. The moveset is
-frozen at the eight measured moves (Q2):
+test stays a deterministic, replayable path, the fight included. The measured traversal moves (Q2) are:
 `ground · jump · double · dash · dashjump · wall · climb · platform`.
 
 **Signal channels (Q2, Q2a):**
@@ -35,7 +40,8 @@ frozen at the eight measured moves (Q2):
   It never appears on a crow, a hazard, the character, terrain or UI (D-003).
 - **A crow lifting off means WHEN.** A lift-off is keyed to a hazard's timer.
 - **Nothing translates except the player and hazards.** A perched crow may turn its head (rotation
-  in place). Far flocks are painted in place. Mist and pines do not animate.
+  in place). The opening courtyard also has a designated flying flock (D-032);
+  its flight is separate from the timing cue. Mist and pines do not animate.
 
 ## 3. Core loop: 30–90 s (Q3)
 
@@ -66,6 +72,10 @@ A **segment** is the run between consecutive torii: spawn → each checkpoint �
   (`CHAPTER_LENGTH_PENDING`).
 
 ## 5. Chapter list (Q5)
+
+Normal Play starts the D-032 courtyard-to-shrine route. The original chapter sequence
+below remains selectable. The opening route has two tested crossings that rejoin at
+the shrine torii, and reaches results only at the shrine.
 
 Four chapters climbing one mountain and a fifth at its top (D-026), **one level file per chapter**. Each chapter declares
 `moves_allowed`, and the linter rejects any `via` outside it, because chapter agents cannot see
@@ -131,23 +141,23 @@ what *does* exist.
 | # | Refused | Decision | Kind | Check | Status |
 |---|---|---|---|---|---|
 | 1 | Enemies other than the swordsman (D-023 allows him, as the `enemies` list): charger, ranged, blocker. Any stat on an enemy in level data (`hp`, `aggroRadius`): how he fights is one table in code, not level data. The patroller lives in `hazards`. | Q1, Q7, D-023 | schema | `enemies=[{"id":"a","type":"charger","pos":[0,0,0],"facing":0}]` `enemies=[{"id":"a","type":"swordsman","pos":[0,0,0],"facing":0,"hp":2}]` `enemies=[{"id":"a","type":"swordsman","pos":[0,0,0],"facing":0,"aggroRadius":5}]` | enforced |
-| 2 | Combat verbs and input. One exception: the sword slash (D-022), which since D-023 has a hit volume in the fixed tick, and is named `slash` | Q1, D-022, D-023 | src | `attack` `strike` `combo` `parry` `hitstop` | enforced |
+| 2 | Combat verbs and input. Exceptions: the sword slash (D-023) and the opening fight’s kneel, kick, and two readable enemy windups (D-032) | Q1, D-022, D-023 | src | `attack` `strike` `combo` `parry` `hitstop` | enforced |
 | 3 | Pursuit AI: choosing a route, or following the player off a swordsman's own ground. A swordsman walks straight at the warrior on one box top and stops at its edge (D-023) | Q1, D-023 | src | `aggro*` `pathfind*` `navmesh` `chase*` | enforced |
 | 4 | A ninth move | Q2 | schema | `critical_path[1].via="glide"` | enforced |
-| 5 | A ninth move, in code | Q2 | src | `glide*` | enforced |
+| 5 | A ninth traversal move, in code. The scenic crow’s glide is visual (D-032) | Q2 | src | `glide*` | enforced |
 | 6 | Pickups and collectibles | Q3 | schema | `collectibles=[]` | enforced |
 | 7 | Pickups, in code | Q3 | src | `collectible*` `pickup*` | enforced |
 | 8 | Ordered-state puzzles and interactables (bell, plate, lever, rope, torch, a gate or door the player works), and triggered platforms. The gate of a goal that waits (D-026) is allowed because it is neither: nothing is worked, it is level geometry that shows whether the goal counts yet | Q3, Q2c, D-026 | schema | `interactables=[]` `platforms[0].loop="triggered"` | enforced |
 | 9 | Any win but arriving. `goal.once_clear` (D-026) is not another win: it is when the arrival counts, it is refused on a level with no swordsman, and no other goal type exists | Q4, D-026 | schema | `goal.type="collect_all"` `goal.type="defeat_all"` `goal.type="strike"` `goal.once_clear=true` | enforced |
 | 10 | Score, par time, rank | Q4 | schema | `score=1` `par_time=1` `rank=1` | enforced |
 | 11 | Score, par time, rank, in code | Q4 | src | `score` `par_time` `rank` | enforced |
-| 12 | A second route or branching path | Q3, Q5 | schema | `critical_paths=[]` | enforced |
+| 12 | A second critical_paths field in a level. D-032 uses two authored crossings with one shared shrine ending and a harness route for each. | Q3, Q5 | schema | `critical_paths=[]` | enforced |
 | 13 | Fire hazard, and any hazard that does damage | Q2c, Q6 | schema | `hazards[0].type="fire"` `hazards[0].damage=1` | enforced |
-| 14 | Health, lives, damage, knockback, invulnerability, game over. A swordsman's cut is a death like a fall (D-023); he falls on a counted hit, which is not a health bar | Q6, D-023 | src | `health` `hp` `lives` `damage` `knockback` `invuln*` `iframe*` `game_over` | enforced |
+| 14 | Health, lives, damage, knockback, invulnerability, game over. A swordsman's cut is a death like a fall (D-023); he falls on a counted hit. D-032 allows a small grounded enemy recoil from a kick | Q6, D-023, D-032 | src | `health` `hp` `lives` `damage` `knockback` `invuln*` `iframe*` `game_over` | enforced |
 | 15 | Saves and unlocks: nothing about a run is stored, and no chapter is ever locked. The chapter list (D-025) is allowed because it is neither: it lists every chapter, always, and starts the one chosen | Q4, Q6, D-025 | src | `local_storage` `session_storage` `indexed_db` `unlock*` `chapter_lock*` | enforced |
 | 16 | A light with a direction | STYLE §1 | schema | `lighting.sunAngle=[0,0]` `lighting.intensity=1` | enforced |
 | 17 | Multiplayer or a backend | playbook §3 | src | `web_socket` `rtc_peer_connection` | enforced |
-| 18 | Ambient motion: anything translating except the player, hazards and swordsmen (D-023). Moving platforms are allowed as the `platform` move (Q2; OQ-054). Shader-only motion is not seen | Q2a | harness | `ambient-motion` | enforced |
+| 18 | Ambient motion: anything translating except the player, hazards, swordsmen (D-023), and the courtyard flock (D-032). Moving platforms are allowed as the `platform` move (Q2; OQ-054). Shader-only motion is not seen | Q2a | harness | `ambient-motion` | enforced |
 | 19 | Dialogue, cutscenes, text in the world (three.js text and DOM-in-world APIs) | STYLE §9.10 | src | `dialogue*` `cutscene*` `subtitle*` `text_geometry` `font_loader` `css2_d` `css3_d` | enforced |
 | 20 | A death counter or any run metric shown to the player. `deaths` exists legitimately for the harness, so the check is behaviour: visible text must not depend on run history. Out of scope: the `~` dev overlay, which shows world time in production too (OQ-054 #3). One exception (D-025): a move's teach line, at the game's front door only, comes back at a place where the player has missed twice or stood for some seconds. It says how the move is made and shows no count; the page this stage runs on never has it | Q4, Q6, D-025 | harness | `run-metric` | enforced |
 | 21 | Procedurally generated levels (Blender assets authored as code are not this) | playbook | src | `procedural_level*` `perlin*` `simplex*` `level_gen*` `generate_level*` | enforced |

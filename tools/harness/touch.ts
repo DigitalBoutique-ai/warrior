@@ -39,6 +39,7 @@ import { EnvironmentError, FAILURE, Stage, guard, type Ctx, type Foe, type Stage
 import { launchBrowser } from './preflight.ts';
 import { TOUCH } from '../../src/engine/touch.ts';
 import { CAMERA_TUNING } from '../../src/engine/camera-tuning.ts';
+import { JOURNEY_ENTRY_ID } from '../../src/systems/progression.ts';
 
 export const TOUCH_STAGE = {
   /** the phone-sized landscape viewports (CSS pixels): the brief's two */
@@ -539,7 +540,7 @@ export async function touch(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>, pa
         await t.page.evaluate(() => { (document.getElementById('title-play') as HTMLElement).style.pointerEvents = ''; });
         await t.tapOn('#title-play');
         const started = await t.until((s) => s.state === 'play', 60000);
-        if (!st.check('a tap on Play starts the first chapter', started?.level === ch1.id, started ? `playing ${started.level}` : `state ${(await t.snap()).state} after 60 s`)) return;
+        if (!st.check('a tap on Play starts the new opening route', started?.level === JOURNEY_ENTRY_ID, started ? `playing ${started.level}` : `state ${(await t.snap()).state} after 60 s`)) return;
         const sound = await t.page.waitForFunction(() => window.__touchAudio?.ctx?.state === 'running', null, { timeout: 8000 }).then(() => true).catch(() => false);
         const audio = await t.page.evaluate(() => ({ n: window.__touchAudio?.contexts ?? -1, state: window.__touchAudio?.ctx?.state ?? 'none' }));
         st.check('sound starts on that first touch: none before it, one running context after', atTitle.audio === 0 && audio.n === 1 && sound, `${atTitle.audio} contexts before the tap; after: ${audio.n}, ${audio.state}`);
@@ -550,14 +551,21 @@ export async function touch(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>, pa
         // --- the layout: nothing covers the warrior or the teach line, everything is a finger's size and on screen
         const lay = await layoutFaults(t);
         st.check(`the controls at ${S.phones[0].join('x')}: on screen, a finger's size, clear of the warrior and the teach line`, lay.length === 0, lay.join('; ') || 'the stick, Jump, Sword, Dash and the pause button');
-        const teach = await t.page.evaluate(() => { const e = document.getElementById('teach'); return { shown: !!e && e.getClientRects().length > 0, text: e?.textContent ?? '', kbd: e?.querySelectorAll('kbd').length ?? 0 }; });
-        st.check('the teach line names the touch controls, not keys', teach.shown && teach.text.includes(TOUCH.labels['move']!) && teach.kbd === 0, `"${teach.text}" (${teach.kbd} key caps)`);
-      } else {
-        // parts 'release' and 'chapters': a visit of their own, started by a tap on Play (its checks are part 'controls')
-        await t.tapOn('#title-play');
-        const begun = await t.until((s) => s.state === 'play', 60000);
-        if (!st.check('a tap on Play starts the first chapter', begun?.level === ch1.id, begun ? `playing ${begun.level}` : `state ${(await t.snap()).state} after 60 s`)) return;
+        const courtyardControls = t.page.locator('#journey-hud p').last();
+        const courtyardText = await courtyardControls.textContent();
+        const { slash, kneel, jump, kick } = TOUCH.labels;
+        st.check('the courtyard prompt names the touch combat controls', await courtyardControls.isVisible() &&
+          courtyardText === `${slash} · Hold ${kneel} · ${jump}, then ${kick}`, JSON.stringify(courtyardText));
+        // The earlier touch movement fixtures are still built around Lower Stair's first platform.
+        await t.page.goto(`${ctx.baseUrl}/?touchprobe=1`);
+        await titleReady(t);
       }
+
+      await t.tapOn('#title-chapters');
+      await t.page.locator(`#chapters-list button[data-level="${ch1.id}"]`).waitFor({ state: 'visible' });
+      await t.tapOn(`#chapters-list button[data-level="${ch1.id}"]`);
+      const begun = await t.until((s) => s.state === 'play', 60000);
+      if (!st.check('Lower Stair is still playable from Chapters', begun?.level === ch1.id, begun ? `playing ${begun.level}` : `state ${(await t.snap()).state} after 60 s`)) return;
 
       const h = await hands(t);
       /** Push the stick one way for `ticks` played ticks, then let it go: the frames of those ticks, and where he was before and after. */
@@ -591,6 +599,10 @@ export async function touch(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>, pa
       const unit = (log: Tick[]): boolean => log.filter((f) => f.x || f.y).every((f) => Math.abs(Math.hypot(f.x, f.y) - 1) < 1e-9);
 
       if (part === 'controls') {
+        await t.ticks(10);
+        const teach = await t.page.evaluate(() => { const e = document.getElementById('teach'); return { shown: !!e && e.getClientRects().length > 0, text: e?.textContent ?? '', kbd: e?.querySelectorAll('kbd').length ?? 0 }; });
+        st.check('the Lower Stair teach line names the touch controls, not keys', teach.shown && teach.text.includes(TOUCH.labels['move']!) && teach.kbd === 0, `"${teach.text}" (${teach.kbd} key caps)`);
+
         // --- a swordsman felled with the Sword button (chapter 1's first, up the path from the spawn)
         const fight = await fell(t, ch1.enemies![0]!.id, 'up');
         st.check('a swordsman is felled with the stick and the Sword button', fight.down, fight.note);
@@ -976,10 +988,8 @@ export async function touch(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>, pa
       const kicked = await tries(kick);
       st.check(`chapter 2's first wall jump by thumb (step ${wall.i}): Jump at the wall pushing in, Jump again as he touches it, the stick steering away, onto the shelf`,
         kicked.landed && kicked.made.includes('wall_jump') && kicked.both >= 1, kicked.note);
-      // the double jump: run at it, a held Jump at the takeoff, Jump again near the peak, paced as the wall jump's
-      // presses are. Jump goes down short of the takeoff (TOUCH_STAGE.pressShort): both presses must come before the
-      // face that stands 2 m short of the landing ("4u short of the face", the level's own note; at the face a
-      // second press is a wall jump, B-90). Paced by each press being taken, the second came at the face on CI.
+      // First double jump now crosses a flat gap from its own checkpoint.
+      // Send Jump before the lip to account for the touch input arriving a frame later.
       const twice = (): Promise<Move> => thumbMove(t, h2, [dbl.a[0] - 2, dbl.a[1] + 0.05, dbl.a[2]], dbl.b, async (base) => {
         await h2.stick('up', S.share.mid);
         await t.until((s) => s.state !== 'play' || s.feet[0] >= dbl.a[0] - S.pressShort.double || s.tick > base.tick + S.moveTicks, S.waitMs + S.moveTicks * S.msPerTick);
@@ -990,7 +1000,7 @@ export async function touch(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>, pa
       st.check("seen to fail: with Jump broken chapter 2's first double jump is not made", !noTwice.landed && !noTwice.made.includes('double_jump'), noTwice.note);
       await t.page.evaluate(() => window.__TOUCH_PROBE__!.breakControl(null));
       const twiced = await tries(twice);
-      st.check(`chapter 2's first double jump by thumb (step ${dbl.i}): a held Jump at the takeoff, Jump again at the peak, up onto the next floor`,
+      st.check(`chapter 2's first double jump by thumb (step ${dbl.i}): a held Jump at the takeoff, Jump again in the air, across to the next floor`,
         twiced.landed && twiced.made.includes('double_jump') && twiced.both >= 1, twiced.note);
 
       // ================= 6. a chapter chosen from the Chapters list by tap, and the menu =================

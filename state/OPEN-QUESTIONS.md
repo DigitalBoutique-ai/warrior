@@ -2168,3 +2168,10 @@ The reshape is visual only. Directional facet values and world-space strata are 
 The ridge sits behind the collision masses and avoids creating a new barrier across the path. The
 existing ink palette, mist, path edges and torii stay legible. B-128 remains a separate question
 about sightlines at the end of the summit stone's sweep.
+
+
+## OQ-086 — courtyard-to-shrine playtest (D-032)
+
+The opening can validate the route choice, crowd readability, and whether closer framing helps
+players read guard attacks. Measure a first visit before adding distance. The full mountain
+journey remains a subsequent phase of the continuous journey plan.

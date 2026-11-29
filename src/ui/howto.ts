@@ -10,6 +10,8 @@
 // src/systems/teach.ts). One table, so the page and the prompt cannot say different things. Each line says what
 // the rig really needs, as measured on it (MEASUREMENTS.md "D-025 the moves as the rig makes them").
 
+import { JOURNEY_ENTRY_ID } from '../systems/progression.ts';
+
 export interface HowtoChapter {
   /** the level file's id: what the chapter list starts (D-025) */
   id: string;
@@ -41,6 +43,8 @@ const ACTION_LABEL: Readonly<Record<string, string>> = {
   dash: 'Dash',
   sprint: 'Sprint (hold)',
   slash: 'Sword slash',
+  kneel: 'Kneel (hold)',
+  kick: 'Airborne kick',
 };
 
 /**
@@ -65,13 +69,14 @@ const MOVE_TEXT: Readonly<Record<string, { name: string; line: string; more?: st
 };
 
 const RULES = {
-  goal: 'Reach the last torii gate of the chapter. There is nothing to collect and no clock to beat: arriving is the whole of it. In the courtyard the far gate stays shut until every swordsman is down.',
+  goal: 'In the opening route, clear the courtyard to open the gate, follow the timber bridges, then take either path to the shrine. The older chapters end at their last torii.',
   read: 'The vermilion torii show where to go. A crow lifting off shows when: its flight is timed to a sliding stone.',
   checkpoint: 'Every torii you pass is a checkpoint: from then on, that is where you return.',
   fall: 'Fall off the path, or be caught by a sliding stone, and you stand at the furthest torii you reached {delay} later. Nothing else is taken from you.',
   // D-023: the fight. Its first line is MOVE_TEXT.fight, the one the game shows at a chapter's first swordsman
   // (D-025), so the sword's key is still read from the binding table.
   fight: 'Swordsmen guard the path.',
+  detailedFight: 'In the opening courtyard, hold {kneel} under a sweeping cut. Move clear of an overhead cut. Jump with {jump}, then use {kick} while airborne.',
   windup: 'Before a swordsman cuts he draws his blade back. Read it: cut him first, or step out of his reach.',
   cut: 'If his blade reaches you, you stand at the furthest torii you reached {delay} later, and every swordsman is on his feet again.',
   // D-027: said under the touch controls' table only
@@ -147,7 +152,7 @@ export function buildHowto(d: HowtoData): DocumentFragment {
   // D-023: fighting, shown while the sword is bound to anything
   if (bound('slash').length) {
     page.append(el('h2', 'Swordsmen'));
-    for (const line of [`${RULES.fight} ${MOVE_TEXT['fight']!.line}`, RULES.windup, RULES.cut]) {
+    for (const line of [`${RULES.fight} ${MOVE_TEXT['fight']!.line}`, RULES.windup, RULES.detailedFight, RULES.cut]) {
       const p = el('p');
       p.append(filled(line, fill));
       page.append(p);
@@ -242,9 +247,10 @@ export function chaptersFrom(sources: Readonly<Record<string, string>>): HowtoCh
       typeof l.id === 'string' && typeof l.chapter === 'number' && l.chapter >= 1 && typeof l.title === 'string' && Array.isArray(l.moves_allowed))
     .sort((a, b) => a.chapter - b.chapter);
   const seen = new Set<string>();
-  return levels.map((l) => {
+  const chapters = levels.map((l) => {
     const moves = l.moves_allowed.filter((m) => typeof m === 'string' && !seen.has(m));
     moves.forEach((m) => seen.add(m));
     return { id: l.id, chapter: l.chapter, title: l.title, moves };
   });
+  return chapters.sort((a, b) => Number(b.id === JOURNEY_ENTRY_ID) - Number(a.id === JOURNEY_ENTRY_ID) || a.chapter - b.chapter);
 }

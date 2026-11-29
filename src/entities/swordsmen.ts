@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 
 import type { CharacterAsset } from '../loaders/character';
-import { allFallen, boxTops, groundRect, inRect, makeSwordsman, noGroundWhy, resetSwordsman, risers, stepSwordsman, type EnemyDef, type FightAsset, type FightEvent, type FightLevel, type Swordsman, type SwordsmanMode, type WarriorView } from '../systems/fight';
+import { allFallen, boxTops, groundRect, inRect, makeSwordsman, noGroundWhy, resetSwordsman, risers, stepSwordsman, type AttackStyle, type EnemyDef, type FightAsset, type FightEvent, type FightLevel, type Swordsman, type SwordsmanMode, type WarriorView } from '../systems/fight';
 import { SWORDSMAN, SwordsmanModel } from './swordsman-model';
 
 export interface SwordsmanSnapshot {
@@ -22,6 +22,8 @@ export interface SwordsmanSnapshot {
   /** degrees, as the level file's `facing` */
   facing: number;
   hits: number;
+  /** The active arena tell. Legacy scenes retain their single slash. */
+  style?: AttackStyle;
 }
 
 interface Entry {
@@ -102,7 +104,8 @@ export class Swordsmen {
       const ev = stepSwordsman(e.sim, warrior, dt);
       if (ev.length) events = events === NO_EVENTS ? ev : events.concat(ev);
       e.curr.set(e.sim.x, e.sim.ground.y, e.sim.z);
-      e.model.tick({ mode: e.sim.mode, modeTime: e.sim.modeTime, speed: e.prev.distanceTo(e.curr) / dt, hits: e.sim.hits }, dt);
+      e.model.tick({ mode: e.sim.mode, modeTime: e.sim.modeTime, speed: e.prev.distanceTo(e.curr) / dt, hits: e.sim.hits,
+        style: e.sim.style, kickStagger: e.sim.kickStagger }, dt);
     }
     return events;
   }
@@ -121,6 +124,7 @@ export class Swordsmen {
   snapshot(): SwordsmanSnapshot[] {
     return this.all.map(({ sim }) => ({
       id: sim.def.id, mode: sim.mode, modeTime: sim.modeTime, pos: [sim.x, sim.ground.y, sim.z], facing: sim.facing * RAD2DEG, hits: sim.hits,
+      ...(sim.style ? { style: sim.style } : {}),
     }));
   }
 

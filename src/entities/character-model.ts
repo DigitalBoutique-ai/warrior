@@ -26,6 +26,8 @@ import * as THREE from 'three';
 import type { CharacterAsset } from '../loaders/character';
 import type { PlayerState } from './player';
 import { SLASH, slashClip, slashShare } from './slash';
+import { FIGHT } from '../systems/fight';
+import { kickClip, kneelClip } from './combat-pose';
 
 type Clip = 'idle' | 'walk' | 'run' | 'jump' | 'fall' | 'land' | 'dash' | 'wall' | 'climb';
 type Shown = { clip: Clip; play: 'loop' | 'once' } | { clip: Clip; hold: number };
@@ -89,6 +91,10 @@ export class CharacterModel {
   /** D-022: the sword slash, laid over the upper body. No action exists until the first slash is asked for. */
   private slashAction: THREE.AnimationAction | null = null;
   private slashTime: number | null = null;
+  private kneelAction: THREE.AnimationAction | null = null;
+  private kickAction: THREE.AnimationAction | null = null;
+  private kneelShare = 0;
+  private kickTime: number | null = null;
 
   /** height: how tall the figure stands (the player's capsule). runSpeed: the player's run speed, m/s. */
   constructor(asset: CharacterAsset, height: number, private readonly runSpeed: number) {
@@ -153,6 +159,12 @@ export class CharacterModel {
     this.slashTime = time;
   }
 
+  /** Display a planted stance or airborne attack without changing the locomotion pose selection. */
+  combat(kneelShare: number, kickTime: number | null): void {
+    this.kneelShare = kneelShare;
+    this.kickTime = kickTime;
+  }
+
   /** Pose the figure for the player's state, the seconds spent in it and its ground speed (m/s). */
   pose(state: PlayerState, stateTime: number, speed: number): void {
     const p: Pose = C.poseOf[state];
@@ -213,6 +225,22 @@ export class CharacterModel {
       this.slashAction.setEffectiveWeight(share / (1 - share));
       if (share > 0) this.slashAction.time = Math.min(this.slashTime!, SLASH.seconds - SLASH.lastFrameShy);
     }
+    const make = (clip: THREE.AnimationClip): THREE.AnimationAction => {
+      const a = this.mixer.clipAction(clip);
+      a.play();
+      return a;
+    };
+    const weight = (share: number): number => share / (1 - share);
+    const kneel = this.preview ? 0 : this.kneelShare * 0.99;
+    if (kneel > 0) this.kneelAction ??= make(kneelClip(this.asset));
+    this.kneelAction?.setEffectiveWeight(weight(kneel));
+
+    const K = FIGHT.kick, t = this.preview ? null : this.kickTime;
+    if (t !== null) {
+      this.kickAction ??= make(kickClip(this.asset));
+      this.kickAction.time = t;
+      this.kickAction.setEffectiveWeight(weight(0.99 * Math.min(1, t / K.hitFrom, (K.seconds - t) / (K.seconds - K.hitTo))));
+    } else this.kickAction?.setEffectiveWeight(0);
     this.mixer.update(0); // evaluate at the times just set; the mixer's own clock never runs
   }
 }

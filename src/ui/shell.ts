@@ -1,3 +1,4 @@
+import { JOURNEY_ENTRY_ID } from '../systems/progression';
 // The shell (D-022): the title screen and the how-to-play page. Both are DOM over the canvas; nothing here is
 // drawn in the 3D scene, and nothing here is read by the simulation.
 //
@@ -294,7 +295,7 @@ export class Shell {
       b.dataset['level'] = c.id;
       const n = document.createElement('span');
       n.className = 'n';
-      n.textContent = `Chapter ${c.chapter}`;
+      n.textContent = c.id === JOURNEY_ENTRY_ID ? 'Opening route' : `Chapter ${c.chapter}`;
       const t = document.createElement('span');
       t.textContent = c.title;
       b.append(n, t);

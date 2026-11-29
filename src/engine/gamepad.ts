@@ -24,6 +24,9 @@ export const GAMEPAD = {
     jump: [0],          // A / cross
     dash: [1],          // B / circle
     slash: [2],         // X / square
+    kneel: [6],         // left trigger
+    kick: [5],          // right bumper
+    replay: [4],        // left bumper
     sprint: [7],        // right trigger
     start: [0, 9],      // A, or Start: the title's Play, and the next chapter
     pause: [9],         // Start
@@ -39,6 +42,9 @@ export const GAMEPAD = {
     jump: 'A',
     dash: 'B',
     slash: 'X',
+    kneel: 'Left trigger (hold)',
+    kick: 'Right bumper',
+    'Replay the fight': 'Left bumper',
     sprint: 'Right trigger (hold)',
     Pause: 'Start',
     'Start, and the next chapter': 'A or Start',

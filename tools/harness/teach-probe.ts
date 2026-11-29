@@ -324,7 +324,7 @@ try {
       const { i, a, b } = firstVia(L, 'double');
       const rows: Record<string, unknown>[] = [];
       console.log(`\n== the double jump: 02-cliff-seam step ${i}, from (${a.join(', ')}) to (${b.join(', ')}): +${b[1] - a[1]}.`);
-      const from: Vec3 = [a[0] - 2, a[1], a[2]];
+      const from: Vec3 = [a[0] - 2, a[1], a[2]]; // run-up to the lip at the start of the gap
       const runTo = (x: number): Hold => [PUSH, 300, `x>=${x}`];
       let t = await attempt(page, from, [runTo(a[0]), [{ ...PUSH, ...J }, 90, 'ground']], 20);
       line(rows, 'run, one held jump at the takeoff', landedOn(t, b, a), t, `peak +${r2(t.peak - a[1])}`);
@@ -332,13 +332,6 @@ try {
       line(rows, 'run, held jump at the takeoff, jump again at the peak', landedOn(t, b, a), t, `peak +${r2(t.peak - a[1])}`);
       t = await attempt(page, from, [runTo(a[0]), [{ ...PUSH, ...J }, 4], [PUSH, 4], [{ ...PUSH, ...J }, 4], [PUSH, 120, 'ground']], 20);
       line(rows, 'run, tap, tap (4 ticks each)', landedOn(t, b, a), t, `peak +${r2(t.peak - a[1])}`);
-      const faceX = b[0] - 2; // the face stands 2 short of the waypoint on it
-      t = await attempt(page, from, [runTo(faceX - 1.2), [{ ...PUSH, ...J }, 60, 'wall'], [PUSH, 2], [{ ...PUSH, ...J }, 120, 'ground']], 20);
-      line(rows, 'run to the face, jump, jump again touching it', landedOn(t, b, a), t, `peak +${r2(t.peak - a[1])}; it was a ${t.first['wall_jump'] !== undefined ? 'WALL JUMP (kicked away)' : 'double jump'}`);
-      t = await attempt(page, from, [runTo(faceX - 1.2), [{ ...PUSH, ...J }, 60, 'wall'], [PUSH, 2], [{ ...PUSH, ...J }, 14], [PUSH, 2], [{ ...PUSH, ...J }, 120, 'ground']], 20);
-      line(rows, '... and a third press after the kick', landedOn(t, b, a), t, `peak +${r2(t.peak - a[1])}`);
-      t = await attempt(page, from, [runTo(a[0]), [{ ...PUSH, ...J }, 120, 's:ledge_grab'], [PUSH, 6], [{ ...PUSH, ...J }, 4], [{}, 40]], 20);
-      line(rows, 'NO double: one held jump at the takeoff, pushing in, then jump from the hang', landedOn(t, b, a), t, `peak +${r2(t.peak - a[1])}; a ledge grab, not a double jump`);
       t = await attempt(page, [a[0] - 6, a[1], a[2]], [[J, 60, 'apex'], [{}, 2], [J, 120, 'ground']], 20);
       line(rows, 'standing: held jump, held jump at the peak', true, t, `peak +${r2(t.peak - a[1])}`);
       t = await attempt(page, [a[0] - 6, a[1], a[2]], [[J, 60, 'apex'], [{}, 2], [J, 60, 'apex'], [{}, 2], [J, 120, 'ground']], 20);

@@ -34,6 +34,22 @@ export const FIGHT = {
     /** m: the two must stand within this of the same height */
     reachHeight: 1.5,
   },
+  kick: {
+    seconds: 0.40,
+    hitFrom: 0.05,
+    hitTo: 0.23,
+    reach: 1.55,
+    arcDeg: 100,
+    feetAboveMin: 0.08,
+    feetAboveMax: 1.95,
+    knockback: 0.45,
+    staggerSec: 1.05,
+  },
+  detailed: {
+    downWindupSec: 0.76,
+    downArcDeg: 70,
+    downRecoverSec: 1.12,
+  },
   swordsman: {
     /** he falls on this hit; every earlier one staggers him */
     hitsToFall: 2,
@@ -241,14 +257,17 @@ export const inRect = (r: Rect, p: V3): boolean =>
 
 // ---------- the swordsman ----------
 
+export type AttackStyle = 'sweep' | 'down';
+
 export type SwordsmanMode = 'guard' | 'patrol' | 'close' | 'windup' | 'slash' | 'recover' | 'stagger' | 'return' | 'fallen';
 
 /** What happened this tick, for the rules (`cut`) and for sound. Nothing reads these but src/main.ts. */
 export type FightEvent =
   | { kind: 'notice'; id: string }   // he has seen the warrior
   | { kind: 'windup'; id: string }   // he draws back to cut
-  | { kind: 'hit'; id: string }      // the warrior's blade lands and he reels
-  | { kind: 'fell'; id: string }     // the warrior's blade lands and he falls
+  | { kind: 'hit'; id: string }      // the warrior's attack lands and he reels
+  | { kind: 'fell'; id: string }     // the warrior's attack lands and he falls
+  | { kind: 'evade'; id: string }    // a kneel let his high sweep pass
   | { kind: 'cut'; id: string };     // his blade lands: the warrior is sent back
 
 export interface Swordsman {
@@ -266,6 +285,11 @@ export interface Swordsman {
   hits: number;
   /** the warrior's slash that last hit him: one slash lands once */
   lastCutBy: number;
+  lastKickBy: number;
+  /** The detailed arena fights alternate sweep and down cut. Undefined for the legacy fight. */
+  style: AttackStyle | undefined;
+  nextStyle: AttackStyle;
+  kickStagger: boolean;
   /** the route point he is walking to, and which way along the route */
   leg: number;
   legStep: 1 | -1;
@@ -288,6 +312,10 @@ export interface WarriorView {
   cutting: boolean;
   /** which slash it is: counts up by one at each */
   slashId: number;
+  kneeling?: boolean;
+  kicking?: boolean;
+  kickId?: number;
+  detailed?: boolean;
 }
 
 const DEG = Math.PI / 180;
@@ -296,7 +324,7 @@ const EPS = 1e-9;
 export function makeSwordsman(def: EnemyDef, ground: Rect): Swordsman {
   const s: Swordsman = {
     def, ground, route: [def.pos, ...(def.patrol ?? [])],
-    x: 0, z: 0, facing: 0, mode: 'guard', modeTime: 0, hits: 0, lastCutBy: -1, leg: 0, legStep: 1, unseen: 0, landed: false,
+    x: 0, z: 0, facing: 0, mode: 'guard', modeTime: 0, hits: 0, lastCutBy: -1, lastKickBy: -1, style: undefined, nextStyle: 'sweep', kickStagger: false, leg: 0, legStep: 1, unseen: 0, landed: false,
   };
   resetSwordsman(s);
   return s;
@@ -311,6 +339,10 @@ export function resetSwordsman(s: Swordsman): void {
   s.modeTime = 0;
   s.hits = 0;
   s.lastCutBy = -1;
+  s.lastKickBy = -1;
+  s.style = undefined;
+  s.nextStyle = 'sweep';
+  s.kickStagger = false;
   s.leg = s.route.length > 1 ? 1 : 0;
   s.legStep = 1;
   s.unseen = 0;
@@ -383,8 +415,23 @@ export function stepSlash(time: number | null, pressed: boolean, dt: number): { 
 export const slashCutting = (time: number | null): boolean =>
   time !== null && time >= FIGHT.warrior.cutFrom - EPS && time <= FIGHT.warrior.cutTo + EPS;
 
+/** Advance the airborne kick at the same fixed cadence as the sword. */
+export function stepKick(time: number | null, pressed: boolean, airborne: boolean, available: boolean, dt: number): { time: number | null; started: boolean } {
+  if (!airborne) return { time: null, started: false };
+  if (pressed && available && time === null) return { time: 0, started: true };
+  const t = time === null ? null : time + dt;
+  return { time: t !== null && t < FIGHT.kick.seconds - EPS ? t : null, started: false };
+}
+
+export const kickHitting = (time: number | null): boolean =>
+  time !== null && time >= FIGHT.kick.hitFrom - EPS && time <= FIGHT.kick.hitTo + EPS;
+
 /** The wind-up as it is actually run: the table's value, never under the minimum. */
-export const windupSec = (): number => Math.max(FIGHT.swordsman.windupSec, FIGHT.swordsman.windupMinSec);
+export const windupSec = (style?: AttackStyle): number =>
+  Math.max(style === 'down' ? FIGHT.detailed.downWindupSec : FIGHT.swordsman.windupSec, FIGHT.swordsman.windupMinSec);
+
+export const recoverSec = (style?: AttackStyle): number =>
+  style === 'down' ? FIGHT.detailed.downRecoverSec : FIGHT.swordsman.recoverSec;
 
 function setMode(s: Swordsman, mode: SwordsmanMode): void {
   s.mode = mode;
@@ -428,9 +475,22 @@ export function stepSwordsman(s: Swordsman, w: WarriorView, dt: number): FightEv
   if (s.mode === 'fallen') return ev;
 
   const y = s.ground.y;
-  // --- the warrior's blade ---
-  if (w.present && w.cutting && w.slashId !== s.lastCutBy && Math.abs(w.y - y) <= W.reachHeight && inArc(w.x, w.z, w.facing, s.x, s.z, W.reach, W.arcDeg)) {
-    s.lastCutBy = w.slashId;
+  // A sword swing or kick registers once per target. The kick reaches down from the air.
+  const K = FIGHT.kick, height = w.y - y;
+  const kick = w.present && w.kicking && w.kickId !== undefined && w.kickId !== s.lastKickBy
+    && height >= K.feetAboveMin && height <= K.feetAboveMax
+    && inArc(w.x, w.z, w.facing, s.x, s.z, K.reach, K.arcDeg);
+  const slash = w.present && w.cutting && !w.kicking && w.slashId !== s.lastCutBy
+    && Math.abs(height) <= W.reachHeight && inArc(w.x, w.z, w.facing, s.x, s.z, W.reach, W.arcDeg);
+  if (kick || slash) {
+    if (kick) {
+      s.lastKickBy = w.kickId!;
+      const back = Math.atan2(s.x - w.x, s.z - w.z);
+      const g = s.ground;
+      s.x = Math.max(g.x0, Math.min(g.x1, s.x + Math.sin(back) * K.knockback));
+      s.z = Math.max(g.z0, Math.min(g.z1, s.z + Math.cos(back) * K.knockback));
+    } else s.lastCutBy = w.slashId;
+    s.kickStagger = !!kick;
     s.hits++;
     s.unseen = 0;
     if (s.hits >= F.hitsToFall) {
@@ -480,26 +540,28 @@ export function stepSwordsman(s: Swordsman, w: WarriorView, dt: number): FightEv
       walkTo(s, w.x, w.z, F.closeSpeed, dt, F.standoff, false);
       turnToward(s, toWarrior, dt);
       if (d <= F.engageRange && dy <= F.reachHeight && inArc(s.x, s.z, s.facing, w.x, w.z, F.engageRange, F.engageArcDeg)) {
+        s.style = w.detailed ? s.nextStyle : undefined;
+        if (s.style) s.nextStyle = s.style === 'sweep' ? 'down' : 'sweep';
         setMode(s, 'windup');
         ev.push({ kind: 'windup', id });
       }
       break;
     case 'windup':
-      if (sees && s.modeTime <= windupSec() * F.windupTrackShare) turnToward(s, toWarrior, dt);
-      if (s.modeTime >= windupSec() - EPS) { setMode(s, 'slash'); s.landed = false; }
+      if (sees && s.modeTime <= windupSec(s.style) * F.windupTrackShare) turnToward(s, toWarrior, dt);
+      if (s.modeTime >= windupSec(s.style) - EPS) { setMode(s, 'slash'); s.landed = false; }
       break;
     case 'slash':
-      if (!s.landed && w.present && dy <= F.reachHeight && inArc(s.x, s.z, s.facing, w.x, w.z, F.reach, F.arcDeg)) {
+      if (!s.landed && w.present && dy <= F.reachHeight && inArc(s.x, s.z, s.facing, w.x, w.z, F.reach, s.style === 'down' ? FIGHT.detailed.downArcDeg : F.arcDeg)) {
         s.landed = true;
-        ev.push({ kind: 'cut', id });
+        ev.push({ kind: s.style === 'sweep' && w.kneeling ? 'evade' : 'cut', id });
       }
       if (s.modeTime >= F.slashSec - EPS) setMode(s, 'recover');
       break;
     case 'recover':
-      if (s.modeTime >= F.recoverSec - EPS) setMode(s, 'close');
+      if (s.modeTime >= recoverSec(s.style) - EPS) setMode(s, 'close');
       break;
     case 'stagger':
-      if (s.modeTime >= F.staggerSec - EPS) setMode(s, 'close');
+      if (s.modeTime >= (s.kickStagger ? K.staggerSec : F.staggerSec) - EPS) setMode(s, 'close');
       break;
   }
   return ev;

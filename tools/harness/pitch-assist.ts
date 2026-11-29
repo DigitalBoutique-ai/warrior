@@ -203,7 +203,7 @@ export async function pitchAssist(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments
     }
 
     // RB-003/RB-004: both directions on independently reproduced occlusion/OBB/height/edge cases.
-    const chapter = JSON.parse(readFileSync(join(ctx.root, 'levels/02-cliff-seam.json'), 'utf8'));
+    const chapter = JSON.parse(readFileSync(join(ctx.root, 'tools/fixtures/lint/02-cliff-seam.pre-single-jump.json'), 'utf8'));
     const wallFixture = JSON.parse(readFileSync(join(ctx.root, WALL_FIXTURE), 'utf8'));
     for (const fx of readabilityFixtures(chapter, wallFixture, JSON.parse(readFileSync(join(ctx.root, 'tools/fixtures/lint/01-lower-stair.pre-d015.json'), 'utf8')))) {
       const page = await ctx.browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });

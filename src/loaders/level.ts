@@ -2,7 +2,7 @@
 // -> build meshes + Rapier colliders. Any violation throws, naming the field. Nothing is
 // skipped silently.
 
-import type { LevelRef } from '../systems/progression';
+import { JOURNEY_ENTRY_ID, type LevelRef } from '../systems/progression';
 import * as THREE from 'three';
 import { Ajv, type ErrorObject } from 'ajv';
 import type { RigidBody, Collider } from '@dimforge/rapier3d-compat';
@@ -15,6 +15,7 @@ import { RAPIER, type Physics, type Vec3Like } from '../engine/physics';
 import { getLoadedAsset, preloadAssets } from './assets';
 import { buildBackdrop, preloadBackdrop } from './backdrop';
 import { buildCliffWall, CLIFF_ASSET, type RockMass } from './cliff-wall';
+import { buildCourtyardFlock } from './courtyard-flock';
 import { COURTYARD, buildCourtyard, preloadCourtyard, type YardBox } from './courtyard';
 import { DRIFT, buildDrift, buildDriftStone, type DriftTravel } from './drift';
 import { buildPathWash, type WalkTop } from './path-wash';
@@ -246,9 +247,9 @@ export type PreparedLevel = LevelData & { readonly [PREPARED]: true };
 /** Decode every mesh asset the level places, then hand back a level that buildLevel accepts. */
 export async function prepareLevel(data: LevelData): Promise<PreparedLevel> {
   const names = new Set(data.geometry.map((p) => p.asset));
-  if (isInk(data) && (data.hazards ?? []).some((h) => h.type === 'patroller')) {
-    names.add(INK.patroller);
-    if ((data.hazards ?? []).some((h) => h.type === 'patroller' && h.crow)) names.add(INK.crow);
+  if (isInk(data)) {
+    if (data.hazards?.some((h) => h.type === 'patroller')) names.add(INK.patroller);
+    if (data.id === JOURNEY_ENTRY_ID || data.hazards?.some((h) => h.type === 'patroller' && h.crow)) names.add(INK.crow);
   }
   const meshes = [...names].map((n) => MANIFEST.get(n)).filter((a): a is MeshAsset => a?.kind === 'mesh');
   // D-020: the player's figure is decoded with the level, so no level is ever installed without it
@@ -720,6 +721,9 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
   if (pathWash) root.add(pathWash.root);
   const courtyard = yardLook ? buildCourtyard(yardBoxes, doorBoxes) : null;
   if (courtyard) root.add(courtyard.root);
+  const flock = courtyard && data.id === JOURNEY_ENTRY_ID ? buildCourtyardFlock(() => inkMesh(INK.crow)) : null;
+  if (flock) root.add(flock.root);
+  let flockTime = 0, flockDt = 0;
   const seam = seamLook ? buildSeam(seamBoxes) : null; // D-028
   if (seam) root.add(seam.root);
   const drift = driftLook ? buildDrift(seamBoxes, travels) : null; // D-029
@@ -736,6 +740,8 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
     killPlaneY,
     background: ink ? inkBackground() : null,
     fixedUpdate(t, dt) {
+      flockTime = t;
+      flockDt = dt;
       for (const p of platforms) {
         pointOnPath(p.def.path, ease(p.def.easing, platformParam(p.def, t - dt)), p.prev);
         pointOnPath(p.def.path, ease(p.def.easing, platformParam(p.def, t)), p.curr);
@@ -758,6 +764,7 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
       physics.syncColliders();
     },
     render(alpha) {
+      flock?.render(Math.max(0, flockTime - flockDt * (1 - alpha)));
       for (const p of platforms) p.mesh.position.lerpVectors(p.prev, p.curr, alpha);
       for (const h of volumes) h.mesh.position.lerpVectors(h.prev, h.curr, alpha);
       for (const c of crows) c.mesh.position.lerpVectors(c.prev, c.curr, alpha);
@@ -811,6 +818,7 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
       cliffWall?.material.dispose();
       pathWash?.dispose();
       courtyard?.dispose();
+      flock?.dispose();
       seam?.dispose();
       drift?.dispose();
       summit?.dispose();

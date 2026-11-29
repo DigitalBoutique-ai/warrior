@@ -27,7 +27,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  FIGHT, GATE, boxTops, goalCounts, groundRect, makeSwordsman, resetSwordsman, risers, slashCutting, stepGate, stepSlash, stepSwordsman,
+  FIGHT, GATE, boxTops, goalCounts, groundRect, kickHitting, makeSwordsman, resetSwordsman, risers, slashCutting, stepGate, stepKick, stepSlash, stepSwordsman,
   type EnemyDef, type FightAsset, type FightEvent, type FightLevel, type Rect, type Swordsman, type V3, type WarriorView,
 } from '../src/systems/fight.ts';
 import { SoundTap } from '../src/audio/tap.ts';
@@ -461,6 +461,62 @@ function theGoalWaits(step: Step, counts: Counts = goalCounts, gate: Gate = step
   return bad;
 }
 
+function arenaStances(step: Step): string[] {
+  const errors: string[] = [];
+  const guard = (detailed: boolean) => {
+    const s = makeSwordsman(GUARD, POST);
+    const w: WarriorView = { present: true, x: -near(), y: 0, z: 0, facing: FACING_HIM, cutting: false, slashId: 0,
+      detailed, kneeling: true };
+    const warnings: (Swordsman['style'])[] = [];
+    const outcomes: FightEvent['kind'][] = [];
+    for (let tick = 0; tick < 240 && outcomes.length < 2; tick++) {
+      for (const e of step(s, w, DT)) {
+        if (e.kind === 'windup') warnings.push(s.style);
+        if (e.kind === 'evade' || e.kind === 'cut') outcomes.push(e.kind);
+      }
+    }
+    return { warnings, outcomes };
+  };
+  const arena = guard(true);
+  if (arena.warnings.join(',') !== 'sweep,down') errors.push(`expected the sweep tell and then an overhead tell, got ${arena.warnings.join(',')}`);
+  if (arena.outcomes.join(',') !== 'evade,cut') errors.push(`kneeling should evade the sweep and still be vulnerable to the overhead cut, got ${arena.outcomes.join(',')}`);
+  if (guard(false).outcomes[0] !== 'cut') errors.push('an old level changed its slash protection');
+  return errors;
+}
+
+function airborneKick(step: Step): string[] {
+  const errors: string[] = [];
+  const K = FIGHT.kick;
+  if (stepKick(null, true, false, true, DT).started) errors.push('the kick started from the ground');
+  if (stepKick(null, true, true, false, DT).started) errors.push('a second kick started in the same airtime');
+  const started = stepKick(null, true, true, true, DT);
+  if (!started.started || kickHitting(started.time)) errors.push('the kick should begin in its non-damaging wind-up');
+
+  let t = started.time;
+  const s = makeSwordsman(GUARD, FLOOR);
+  const w: WarriorView = { present: true, x: -K.reach / 2, y: 0.8, z: 0, facing: FACING_HIM, cutting: false, slashId: 0, kickId: 1 };
+  const hitFrames: number[] = [], landings: number[] = [];
+  for (let k = 1; k < 60 && t !== null; k++) {
+    t = stepKick(t, false, true, false, DT).time;
+    w.kicking = kickHitting(t);
+    if (w.kicking) hitFrames.push(k);
+    if (step(s, w, DT).some(e => e.kind === 'hit' || e.kind === 'fell')) landings.push(k);
+  }
+  if (t !== null || hitFrames.length < 2) errors.push('no short airborne damage window');
+  if (landings.length !== 1 || landings[0] !== hitFrames[0] || s.hits !== 1 || !s.kickStagger || s.x <= 0) {
+    errors.push(`one kick should stagger and push the enemy once during the extension, landed on ticks ${landings.join(',')}`);
+  }
+  if (stepKick(K.hitFrom, false, false, false, DT).time !== null) errors.push('the kick remained active on landing');
+  const misses: Partial<WarriorView>[] = [
+    { y: 0 }, { y: K.feetAboveMax + 1 }, { facing: FACING_HIM + Math.PI }, { x: -K.reach - 1 },
+  ];
+  for (const miss of misses) {
+    const far = makeSwordsman(GUARD, POST);
+    if (step(far, { ...w, ...miss, kicking: true }, DT).some(e => e.kind === 'hit')) errors.push(`kick outside the reach hit: ${JSON.stringify(miss)}`);
+  }
+  return errors;
+}
+
 const RULES: [string, (step: Step) => string[]][] = [
   ['a swordsman falls to two hits and not one', twoHits],
   ['his slash reaches a warrior who stands in front of him, and only one who does', hisCut],
@@ -468,6 +524,8 @@ const RULES: [string, (step: Step) => string[]][] = [
   ['the wind-up is never shorter than the configured minimum', windupFloor],
   ['his ground stops at whatever stands on it: rock, a turned box', hisGround],
   ['the goal waits for every swordsman, and the gate with it', theGoalWaits],
+  ['the arena sweep can be ducked and the overhead cut cannot', arenaStances],
+  ['a jump kick hits once within its airborne window and reach', airborneKick],
 ];
 
 // ---------- the self-test: each rule against a fight broken in the way it exists to catch ----------
@@ -502,6 +560,8 @@ const MUTATIONS: [string, number, () => string[]][] = [
   ['a gate that stands open the tick the last one falls', 5, () => theGoalWaits(stepSwordsman, goalCounts, (_share, clear) => (clear ? 1 : 0))],
   ['a gate that opens in silence (POLISH-1)', 5, () => theGoalWaits(stepSwordsman, goalCounts, stepGate, (tap, p, f) => tap.afterTick(p, 0, f, 0))],
   ['a gate heard on every tick it swings', 5, () => theGoalWaits(stepSwordsman, goalCounts, stepGate, (tap, p, f, share) => { tap.reset(); tap.afterTick(p, 0, f, share); })],
+  ['kneeling avoids neither arena strike', 6, () => arenaStances((s, w, dt) => stepSwordsman(s, { ...w, kneeling: false }, dt))],
+  ['a kick damages every tick in its hit window', 7, () => airborneKick((s, w, dt) => { s.lastKickBy = -1; return stepSwordsman(s, w, dt); })],
 ];
 
 function selfTest(): number {

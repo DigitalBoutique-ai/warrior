@@ -29,7 +29,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FIXED_HZ, Stage, VIEWPORT, guard, openGame, type Ctx, type StageResult } from './lib.ts';
-import { chapterChain, entryLevel as entryOf, type LevelRef } from '../../src/systems/progression.ts';
+import { chapterChain, entryLevel as entryOf, JOURNEY_ENTRY_ID, type LevelRef } from '../../src/systems/progression.ts';
+import { paths as journeyPaths } from '../levelgen/cedar-shrine-06.mjs';
 import { NAV_CONFIG, walk } from './nav.ts';
 import type { Page } from '@playwright/test';
 import { chaptersFit, keepZone, titleFit } from './title-fit.ts';
@@ -87,7 +88,7 @@ function levelRefs(root: string): LevelRef[] {
     .map((l) => ({ id: l.id, chapter: l.chapter }));
 }
 
-/** The level a player must meet first: the lowest chapter >= 1 among levels/*.json (progression.ts). */
+/** The level a player must meet first: the the journey when present, otherwise the first numbered chapter (progression.ts). */
 export function entryLevel(root: string): LevelRef | null {
   return entryOf(levelRefs(root));
 }
@@ -382,7 +383,10 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
       // ---- D-025: the chapter list, and the teach line at the wall Tim could not get up (chapter 2's first face).
       // All of it as a player: the production page has no harness API, so every step is a real key or click, and
       // what is read is what the page shows (which level loaded, the sounds started, the teach line's element).
-      const chapterFiles = chapterChain(levelRefs(ctx.root)).map((r) => JSON.parse(readFileSync(join(ctx.root, 'levels', `${r.id}.json`), 'utf8')) as { id: string; chapter: number; title: string; critical_path: unknown[]; enemies?: { id: string }[] });
+      const refs = levelRefs(ctx.root);
+      const original = chapterChain(refs.filter((r) => r.id !== JOURNEY_ENTRY_ID));
+      const opening = refs.find((r) => r.id === JOURNEY_ENTRY_ID);
+      const chapterFiles = (opening ? [opening, ...original] : original).map((r) => JSON.parse(readFileSync(join(ctx.root, 'levels', `${r.id}.json`), 'utf8')) as { id: string; chapter: number; title: string; critical_path: unknown[]; enemies?: { id: string }[] });
       const listOf = (p: Page): Promise<{ open: boolean; rows: { id: string; text: string; disabled: boolean }[]; focus: string | null }> => p.evaluate(() => ({
         open: (document.getElementById('chapters')?.getClientRects().length ?? 0) > 0,
         rows: [...document.querySelectorAll<HTMLButtonElement>('#chapters-list button')].map((b) => ({ id: b.dataset['level'] ?? '', text: b.textContent ?? '', disabled: b.disabled })),
@@ -397,8 +401,8 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
         const shown = !!t && t.getClientRects().length > 0;
         return m === null ? !shown : shown && t!.dataset['move'] === m;
       }, move, { timeout: ms }).then(() => true).catch(() => false);
-      const second = chapterFiles[1];
-      if (st.check('there is a second chapter to choose', !!second, chapterFiles.map((c) => c.id).join(' > '))) {
+      const cliffSeam = chapterFiles.find((c) => c.chapter === 2);
+      if (st.check('Cliff Seam can be chosen from the chapter list', !!cliffSeam, chapterFiles.map((c) => c.id).join(' > '))) {
         // 1. the list, opened with the mouse; a chapter chosen with the keyboard; it starts with sound, as Play does
         const pick = await fresh(AUDIO_PROBE);
         await shellReady(pick);
@@ -412,7 +416,7 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
         await pick.evaluate(() => document.querySelector<HTMLElement>('#chapters-list button')?.focus());
         st.check('with the chapter list open, the title\'s buttons under it cannot take the focus', listed.open && under.length === 0, under.length ? `took the focus: ${under.join(', ')}` : 'Play, How to play and Chapters all refuse it');
         const silent = await pick.evaluate(() => window.__audioProbe?.contexts ?? -1);
-        await pick.keyboard.press('ArrowDown');
+        for (let i = 0; i < chapterFiles.indexOf(cliffSeam!); i++) await pick.keyboard.press('ArrowDown');
         const focused = (await listOf(pick)).focus;
         await pick.keyboard.press('Enter');
         const picked = await levelOf(pick, 20000);
@@ -420,7 +424,7 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
         const pickedCtx = await pick.evaluate(() => `${window.__audioProbe?.contexts} context(s), ${window.__audioProbe?.ctx?.state ?? 'none'}`);
         await pick.waitForFunction(() => document.getElementById('title')?.hidden === true, null, { timeout: 5000 }).catch(() => null);
         const pickedSeen = await screen(pick);
-        st.check('Chapters: the arrow and Enter start the chosen chapter, and the title and the list leave', focused === second!.id && picked === second!.id && !pickedSeen.title && !(await listOf(pick)).open, `focus after ArrowDown: ${focused}; loaded "${picked ?? '(nothing)'}", expected "${second!.id}"; title ${pickedSeen.title ? 'STILL SHOWN' : 'gone'}`);
+        st.check('Chapters: the arrow and Enter start the chosen chapter, and the title and the list leave', focused === cliffSeam!.id && picked === cliffSeam!.id && !pickedSeen.title && !(await listOf(pick)).open, `focus after ArrowDown: ${focused}; loaded "${picked ?? '(nothing)'}", expected "${cliffSeam!.id}"; title ${pickedSeen.title ? 'STILL SHOWN' : 'gone'}`);
         st.check('Chapters: the chosen chapter starts with sound, as Play does', silent === 0 && pickedCtx === '1 context(s), running' && pickedMusic, `${silent} context(s) before the choice; after it ${pickedCtx}, the music ${pickedMusic ? 'started as a loop' : 'did NOT start'}`);
 
         // 2. the teach line, on that same page: he is at the start of chapter 2, a first visit
@@ -432,7 +436,7 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
         // Forward is toward the face (the level runs the way he faces). Held from here to the catch but for the
         // one control that lets it go: at the wall it is "pushing in".
         const forward = INPUT_CONFIG.bindings.forward[0]!, jumpKey = INPUT_CONFIG.bindings.jump[0]!;
-        const climbStep = second!.critical_path.findIndex((w) => !Array.isArray(w) && (w as { via?: string }).via === 'climb');
+        const climbStep = cliffSeam!.critical_path.findIndex((w) => !Array.isArray(w) && (w as { via?: string }).via === 'climb');
         await pick.keyboard.down(forward);
         const atFace = await teachIs(pick, 'climb', 30000);
         const faceLine = await teachOf(pick);
@@ -475,7 +479,7 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
         await pick.keyboard.down(jumpKey);
         await pick.waitForTimeout(300);
         await pick.keyboard.up(jumpKey);
-        const guard = second!.enemies?.[0]?.id;
+        const guard = cliffSeam!.enemies?.[0]?.id;
         // read in the same breath as it is seen: he runs on past the swordsman, and the line goes with him
         const topLine = await pick.waitForFunction((spot) => {
           const t = document.getElementById('teach');
@@ -537,7 +541,8 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
         const padFocus = (await listOf(padded)).focus;
         await press(0);
         const padLevel = await levelOf(padded, 20000);
-        st.check('a pad: Y opens the chapter list, the D-pad moves down it, A starts the chapter in focus (a faked pad)', padOpen.open && padFocus === second!.id && padLevel === second!.id, `the list ${padOpen.open ? 'opened' : 'did NOT open'} with the focus on ${padOpen.focus}; after D-pad down it is on ${padFocus}; A loaded "${padLevel ?? '(nothing)'}"`);
+        const afterOneStep = chapterFiles[1]?.id;
+        st.check('a pad: Y opens the chapter list, the D-pad moves down it, A starts the chapter in focus (a faked pad)', padOpen.open && padFocus === afterOneStep && padLevel === afterOneStep, `the list ${padOpen.open ? 'opened' : 'did NOT open'} with the focus on ${padOpen.focus}; after D-pad down it is on ${padFocus}; A loaded "${padLevel ?? '(nothing)'}"`);
         await padded.close();
 
         // 5. Chapters pressed before the game has loaded opens the list, and the list has the chapters in it (the
@@ -591,39 +596,63 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
     // results and follow the chain the way a player would
     const refs = levelRefs(ctx.root);
     const chain = chapterChain(refs);
-    const orphans = refs.filter((l) => l.chapter >= 1 && !chain.some((c) => c.id === l.id));
-    st.check('every chapter is on the progression chain', orphans.length === 0, orphans.length ? `unreachable by finishing the chapter before: ${orphans.map((l) => `${l.id} (chapter ${l.chapter})`).join(', ')}` : chain.map((l) => l.id).join(' > '));
-    const g = await openGame({ ...ctx, levelId: want!.id } as Ctx, { query: '?harness=1' });
-    try {
-      const loaded = await g.page.evaluate(() => window.__HARNESS__!.level()?.id ?? null);
-      const harnessIds = await g.page.evaluate(() => `${document.documentElement.className}: ${[...document.querySelectorAll('[id]')].map((e) => e.id).sort().join(' ')}`);
-      st.check('the harness page is bare (D-022: it sees no title, no how-to-play, no sound)', harnessIds === 'bare: app hud', harnessIds);
-      st.check('default level (no ?level=) is the entry chapter', loaded === want!.id, `game default loaded "${loaded}"`);
-      for (const [i, ref] of chain.entries()) {
-        const level = JSON.parse(readFileSync(join(ctx.root, 'levels', `${ref.id}.json`), 'utf8'));
-        const lctx = { ...ctx, levelId: ref.id, level, segments: (level.checkpoints?.length ?? 0) + 1 } as Ctx;
-        const tickLimit = Math.round(lctx.segments * NAV_CONFIG.segmentBudgetSec * NAV_CONFIG.stallMultiplier * FIXED_HZ);
-        const w = await walk(lctx, g.page, { startIndex: 1, tickLimit, quiet: true });
-        if (!st.check(`a player can finish ${ref.id} (bot plays it to results)`, !w.failure && w.snap.state === 'results', w.failure ?? `results after ${(w.ticks / FIXED_HZ).toFixed(2)}s`)) break;
-        const next = chain[i + 1] ?? null;
-        await g.page.keyboard.press('Enter');
-        if (next) {
-          const got = await g.page
-            .waitForFunction((id) => window.__HARNESS__!.level()?.id === id && window.__HARNESS__!.snapshot().state === 'play' ? id : null, next.id, { timeout: 20000 })
-            .then((h) => h.jsonValue())
-            .catch(async () => g.page.evaluate(() => `${window.__HARNESS__!.level()?.id ?? '(none)'} in ${window.__HARNESS__!.snapshot().state}`));
-          if (!st.check(`Enter at results of ${ref.id} loads the next chapter`, got === next.id, `got ${got}, expected ${next.id} (chapter ${next.chapter})`)) break;
-        } else {
-          const s = await g.page
-            .waitForFunction(() => (window.__HARNESS__!.snapshot().state === 'menu' ? 'menu' : null), null, { timeout: 20000 })
-            .then((h) => h.jsonValue())
-            .catch(async () => g.page.evaluate(() => window.__HARNESS__!.snapshot().state));
-          st.check(`Enter at results of the last chapter (${ref.id}) returns to the menu`, s === 'menu', `state ${s}`);
+    const original = chapterChain(refs.filter((l) => l.id !== JOURNEY_ENTRY_ID));
+    const journeys = chain[0]?.id === JOURNEY_ENTRY_ID ? [chain, original] : [chain];
+    const orphans = refs.filter((l) => l.chapter >= 1 && !journeys.flat().some((c) => c.id === l.id));
+    st.check('the opening and chapter select cover every playable chapter', orphans.length === 0, orphans.length ? `unreachable by finishing the chapter before: ${orphans.map((l) => `${l.id} (chapter ${l.chapter})`).join(', ')}` : chain.map((l) => l.id).join(' > '));
+    for (const [i, route] of journeys.entries()) {
+      const first = route[0]!;
+      const query = i === 0 ? '?harness=1' : `?harness=1&level=${first.id}`;
+      const g = await openGame({ ...ctx, levelId: first.id } as Ctx, { query });
+      try {
+        const loaded = await g.page.evaluate(() => window.__HARNESS__!.level()?.id ?? null);
+        const harnessIds = await g.page.evaluate(() => `${document.documentElement.className}: ${[...document.querySelectorAll('[id]')].map((e) => e.id).sort().join(' ')}`);
+        st.check('the harness page is bare (D-022: it sees no title, no how-to-play, no sound)', harnessIds === 'bare: app hud', harnessIds);
+        st.check(i === 0 ? 'default level is the opening route' : 'the original chapters can still start directly', loaded === first.id, `loaded "${loaded}"`);
+        for (const [i, ref] of route.entries()) {
+          const level = JSON.parse(readFileSync(join(ctx.root, 'levels', `${ref.id}.json`), 'utf8'));
+          const lctx = { ...ctx, levelId: ref.id, level, segments: (level.checkpoints?.length ?? 0) + 1 } as Ctx;
+          const tickLimit = Math.round(lctx.segments * NAV_CONFIG.segmentBudgetSec * NAV_CONFIG.stallMultiplier * FIXED_HZ);
+          const w = await walk(lctx, g.page, { startIndex: 1, tickLimit, quiet: true });
+          if (!st.check(`a player can finish ${ref.id} (bot plays it to results)`, !w.failure && w.snap.state === 'results', w.failure ?? `results after ${(w.ticks / FIXED_HZ).toFixed(2)}s`)) break;
+          const next = route[i + 1] ?? null;
+          await g.page.keyboard.press('Enter');
+          if (next) {
+            const got = await g.page
+              .waitForFunction((id) => window.__HARNESS__!.level()?.id === id && window.__HARNESS__!.snapshot().state === 'play' ? id : null, next.id, { timeout: 20000 })
+              .then((h) => h.jsonValue())
+              .catch(async () => g.page.evaluate(() => `${window.__HARNESS__!.level()?.id ?? '(none)'} in ${window.__HARNESS__!.snapshot().state}`));
+            if (!st.check(`Enter at results of ${ref.id} loads the next chapter`, got === next.id, `got ${got}, expected ${next.id} (chapter ${next.chapter})`)) break;
+          } else {
+            const s = await g.page
+              .waitForFunction(() => (window.__HARNESS__!.snapshot().state === 'menu' ? 'menu' : null), null, { timeout: 20000 })
+              .then((h) => h.jsonValue())
+              .catch(async () => g.page.evaluate(() => window.__HARNESS__!.snapshot().state));
+            st.check(`Enter at results of the last chapter (${ref.id}) returns to the menu`, s === 'menu', `state ${s}`);
+          }
         }
+        st.check('zero console errors', g.errors.length === 0, g.errors.slice(0, 5).join(' | ') || 'none');
+      } finally {
+        await g.close();
       }
-      st.check('zero console errors', g.errors.length === 0, g.errors.slice(0, 5).join(' | ') || 'none');
-    } finally {
-      await g.close();
+    }
+    if (refs.some((r) => r.id === JOURNEY_ENTRY_ID)) {
+      const data = JSON.parse(readFileSync(join(ctx.root, 'levels', `${JOURNEY_ENTRY_ID}.json`), 'utf8')) as Ctx['level'];
+      const lctx = { ...ctx, levelId: data.id, level: { ...data, critical_path: journeyPaths.rope }, segments: data.checkpoints.length + 1 };
+      const alternate = await openGame(lctx);
+      try {
+        const run = await walk(lctx, alternate.page, {
+          startIndex: 1,
+          tickLimit: Math.round(lctx.segments * NAV_CONFIG.segmentBudgetSec * NAV_CONFIG.stallMultiplier * FIXED_HZ),
+          quiet: true,
+        });
+        st.check('the exposed rope route reaches the shrine without an intermediate result',
+          !run.failure && run.snap.state === 'results' && run.snap.deaths === 0 && run.gateOpenTick >= 0,
+          run.failure ?? `cleared the courtyard and rope crossing in ${(run.ticks / FIXED_HZ).toFixed(2)}s`);
+        st.check('the rope route has no browser errors', alternate.errors.length === 0, alternate.errors.slice(0, 3).join(' | ') || 'none');
+      } finally {
+        await alternate.close();
+      }
     }
   });
 }

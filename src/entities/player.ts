@@ -11,7 +11,7 @@ import type { Collider, KinematicCharacterController, RigidBody } from '@dimforg
 import type { Physics, Vec3Like } from '../engine/physics';
 import type { CharacterAsset } from '../loaders/character';
 import { CharacterModel } from './character-model';
-import { slashCutting, stepSlash } from '../systems/fight';
+import { kickHitting, slashCutting, stepKick, stepSlash } from '../systems/fight';
 
 export const TUNING = {
   // --- presentation (feel test) ---
@@ -80,6 +80,9 @@ export const TUNING = {
   ledgeDropDot: 0.5,          // input . (away from wall) that drops off the ledge
   ledgeRegrabDelaySec: 0.3,   // s after dropping before another grab is allowed
 
+  // --- combat stance ---
+  kneelBlendSec: 0.10,        // visual transition into or out of the lowered pose
+
   // --- landing / facing ---
   landDurationSec: 0.08,      // s spent in `land` after a hard landing
   landMinImpactSpeed: 8,      // m/s downward speed for a landing to count as hard
@@ -132,6 +135,11 @@ export class Player {
   slashTime: number | null = null;
   /** How many slashes have started: names the slash, so one slash lands on a swordsman once. */
   slashCount = 0;
+  kneeling = false;
+  kickTime: number | null = null;
+  kickCount = 0;
+  private airKickAvailable = true;
+  private kneelShare = 0;
 
   private readonly ctrl: KinematicCharacterController;
   private readonly material: THREE.MeshBasicMaterial;
@@ -207,7 +215,8 @@ export class Player {
     this.doubleAvailable = true;
     this.airDashesLeft = TUNING.airDashes;
     this.prevInput = { ...NEUTRAL_FRAME };
-    this.slashTime = null; // a slash does not outlast being put somewhere else
+    this.cancelCombat();
+    this.airKickAvailable = true;
     this.setState('fall');
   }
 
@@ -222,6 +231,7 @@ export class Player {
     const jumpPressed = input.jump && !this.prevInput.jump;
     const dashPressed = input.dash && !this.prevInput.dash;
     const slashPressed = input.slash && !this.prevInput.slash;
+    const kickPressed = !!input.kick && !this.prevInput.kick;
     this.prevInput = { ...input };
     this.prevCenter.copy(this.center);
     this.stateTime += dt;
@@ -232,10 +242,16 @@ export class Player {
     this.wallStickTimer -= dt;
     this.regrabTimer -= dt;
     if (jumpPressed) this.jumpBufferTimer = t.jumpBufferSec;
-    this.updateSlash(dt, slashPressed);
+    this.updateSlash(dt, slashPressed && this.kickTime === null);
 
-    if (this.state === 'ledge_climb') return this.updateClimb();
-    if (this.state === 'ledge_grab') return this.updateHang(input, jumpPressed);
+    if (this.state === 'ledge_climb' || this.state === 'ledge_grab') {
+      this.kickTime = null;
+      this.updateKneel(false, dt);
+      if (this.state === 'ledge_climb') return this.updateClimb();
+      return this.updateHang(input, jumpPressed);
+    }
+
+    const kneel = !!input.kneel && this.grounded && this.jumpBufferTimer <= 0 && !dashPressed && this.state !== 'dash';
 
     let mx = input.x;
     let mz = input.y;
@@ -251,6 +267,7 @@ export class Player {
       this.coyoteTimer = t.coyoteTimeSec;
       this.doubleAvailable = true;
       this.airDashesLeft = t.airDashes;
+      this.airKickAvailable = true;
     }
 
     // --- dash start ---
@@ -273,8 +290,11 @@ export class Player {
       }
     } else {
       // --- horizontal ---
-      if (this.grounded) this.sprinting = input.sprint && hasInput;
-      if (this.controlLockTimer <= 0) {
+      if (this.grounded) this.sprinting = !kneel && input.sprint && hasInput;
+      if (kneel) {
+        // Movement input still aims the figure, but the planted stance does not slide the capsule.
+        this.vel.x = this.vel.z = 0;
+      } else if (this.controlLockTimer <= 0) {
         const speed = this.sprinting ? t.sprintSpeed : t.runSpeed;
         const accel = this.grounded ? (hasInput ? t.groundAccel : t.groundDecel) : hasInput ? t.airAccel : t.airDecel;
         const dx = mx * speed - this.vel.x;
@@ -393,6 +413,15 @@ export class Player {
 
     // --- facing --- (state may have changed inside tryLedgeGrab/resolveState; re-read it)
     const now = this.currentState();
+    this.updateKneel(kneel && this.grounded, dt);
+    const freeInAir = !this.grounded && now !== 'dash' && now !== 'wall_slide' && now !== 'ledge_grab';
+    const kick = stepKick(this.kickTime, kickPressed, freeInAir, this.airKickAvailable, dt);
+    this.kickTime = kick.time;
+    if (kick.started) {
+      this.airKickAvailable = false;
+      this.kickCount++;
+      this.slashTime = null;
+    }
     if (hasInput && now !== 'wall_slide' && now !== 'ledge_grab') {
       const target = Math.atan2(-mx, -mz);
       let d = target - this.facing;
@@ -409,9 +438,24 @@ export class Player {
     if (s.started) this.slashCount++;
   }
 
-  /** Is the blade cutting this tick? (src/systems/fight.ts WarriorView.cutting) */
+  private updateKneel(on: boolean, dt: number): void {
+    this.kneeling = on;
+    this.kneelShare = THREE.MathUtils.clamp(this.kneelShare + (on ? 1 : -1) * dt / TUNING.kneelBlendSec, 0, 1);
+  }
+
+  /** The blade and airborne attack have separate windows but do not strike at the same time. */
   cutting(): boolean {
-    return slashCutting(this.slashTime);
+    return this.kickTime === null && slashCutting(this.slashTime);
+  }
+
+  kicking(): boolean {
+    return kickHitting(this.kickTime);
+  }
+
+  cancelCombat(): void {
+    this.slashTime = this.kickTime = null;
+    this.kneeling = false;
+    this.kneelShare = 0;
   }
 
   private currentState(): PlayerState {
@@ -511,7 +555,8 @@ export class Player {
   render(alpha: number): void {
     this.mesh.position.lerpVectors(this.prevCenter, this.center, alpha);
     this.mesh.rotation.y = this.facing;
-    this.model?.slash(this.slashTime);
+    this.model?.slash(this.kickTime === null ? this.slashTime : null);
+    this.model?.combat(this.kneelShare, this.kickTime);
     this.model?.pose(this.state, this.stateTime, Math.hypot(this.vel.x, this.vel.z));
   }
 }

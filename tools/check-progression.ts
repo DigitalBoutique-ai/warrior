@@ -8,7 +8,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chapterChain, entryLevel, nextLevel, type LevelRef } from '../src/systems/progression.ts';
+import { chapterChain, entryLevel, nextLevel, JOURNEY_ENTRY_ID, type LevelRef } from '../src/systems/progression.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fails: string[] = [];
@@ -41,16 +41,23 @@ const dup = [L('01-a', 1), L('01-b', 1), L('02-c', 2)];
 ok('duplicate chapter: tie breaks on id', entryLevel(dup)?.id === '01-a');
 ok('duplicate chapter: the chain misses one (REACHABLE fails on this)', chapterChain(dup).length === 2, ids(chapterChain(dup)));
 
+const slice = L(JOURNEY_ENTRY_ID, 6);
+const withSlice = [...four, slice];
+ok('normal Play opens the courtyard-to-shrine journey', entryLevel(withSlice)?.id === JOURNEY_ENTRY_ID);
+ok('the shrine ends that run', nextLevel(withSlice, slice) === null);
+ok('the legacy run ends on its own last chapter', nextLevel(withSlice, L('04-d', 4)) === null);
+
 // the real levels/: every chapter >= 1 level is on the chain a player walks
 const real = readdirSync(join(ROOT, 'levels'))
   .filter((f) => /^[0-9].*\.json$/.test(f))
   .map((f) => JSON.parse(readFileSync(join(ROOT, 'levels', f), 'utf8')) as LevelRef)
   .map((l) => L(l.id, l.chapter));
 const chain = chapterChain(real);
-const missed = real.filter((l) => l.chapter >= 1 && !chain.some((c) => c.id === l.id));
-ok('levels/: every chapter >= 1 is reachable by finishing the one before', missed.length === 0, `unreachable: ${ids(missed)}`);
+const legacy = chapterChain(real.filter((l) => l.id !== JOURNEY_ENTRY_ID));
+const missed = real.filter((l) => l.chapter >= 1 && ![...chain, ...legacy].some((c) => c.id === l.id));
+ok('levels/: both playable starts cover every chapter', missed.length === 0, `unreachable: ${ids(missed)}`);
 
-console.log(`levels/ chain: ${ids(chain)}`);
+console.log(`levels/ opening: ${ids(chain)}; original chapters: ${ids(legacy)}`);
 if (fails.length) {
   for (const f of fails) console.log(`FAIL  ${f}`);
   console.log(`PROGRESSION FAIL  ${fails.length}/${checks}`);

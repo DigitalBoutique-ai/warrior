@@ -119,7 +119,7 @@ console.log('B-23: the collided arm');
 
 // RB-003/RB-004: independent reviewer constructions, plus controls, against the actual rule.
 console.log('RB-003/RB-004: visibility, exact rotated boxes, geometry heights and depth edges');
-for (const fx of readabilityFixtures(load('levels/02-cliff-seam.json'), load('tools/harness/fixtures/wall-arm.json'), preLevel)) {
+for (const fx of readabilityFixtures(load('tools/fixtures/lint/02-cliff-seam.pre-single-jump.json'), load('tools/harness/fixtures/wall-arm.json'), preLevel)) {
   const result = lintLevel(fx.level, manifest);
   const flagged = [...result.errors, ...result.warnings].some(s => s.startsWith(`[READABLE_RISE] critical_path[${fx.index}] `));
   const v = riseViews(fx.level, manifest).find(v => v.index === fx.index);
@@ -152,7 +152,7 @@ check('shipped chapter 1 has no FACE_RISE (its stair is 6 x 0.333)', !post.error
 // ---- MOVE budgets (D-017: every timing clean) ------------------------------------------------------------
 // Each budget is pinned at its value and just above, with literal numbers from MEASUREMENTS "B-20 re-measure",
 // so moving a MOVE number turns this red instead of silently re-budgeting every level. One shipped segment
-// (02's first double, cp[9]) is re-aimed at the probe; only UNREACHABLE on that segment is read.
+// (02's wall approach, cp[9]) is re-aimed at the probe; only UNREACHABLE on that segment is read.
 console.log('MOVE budgets (D-017: a budget is clean at EVERY press timing and approach in the window)');
 const seam = load('levels/02-cliff-seam.json');
 const probe = (via, h, rise, i = 9) => {

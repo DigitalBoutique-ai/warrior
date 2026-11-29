@@ -2724,3 +2724,61 @@ threshold 0.1 (0.059%, below the existing 0.5% visual gate).
 Validation: all 13 static checks pass. All six levels passed the updated macOS visual, post,
 and counters stages. REACHABLE passed 69/69, including normal progression through chapters 1–4
 and the courtyard back to the menu. PITCH_ASSIST passed 117/117.
+
+## D-032 Cedar Shrine opening
+
+The authored dimensions, transforms, route landmarks and checkpoint locations are in
+`tools/levelgen/cedar-shrine-06.mjs`. The courtyard retains its 3 swordsmen and gate.
+The player starts inside the square at (14, 0, 0). From the first 20 m timber bridge the
+covered and rope paths turn across the grove and rejoin at the shrine. The exposed decks
+leave a 2.4 m gap; the covered path has railings and a rock landing. The shrine stair rises
+in 0.30 m steps. Its final approach terminates the opening run.
+
+The existing Cliff Seam shelf was raised from y 7.2 to 8.25, leaving +1.75 to the y 10
+landing. The approach is now 2 m back from the face and the authored move is a regular
+jump. The first double now teaches crossing a flat gap. The checkpoint at x 79.6 leaves
+2.4 m of run-up to the edge, with the nearby guard posted at x 76.5. Navigation and all
+eight arrival phases at each Cliff Seam retry point passed with this layout.
+
+Opening fight tuning follows the fixed tick. The kneel pose moves in over 0.10 s. The
+airborne kick lasts 0.40 s, with contact at 0.05–0.23 s, 1.55 m reach, a 100° arc,
+and feet height 0.08–1.95 m over the target's floor. It pushes a guard 0.45 m within
+his floor and staggers for 1.05 s. Overhead cuts have a 0.76 s tell, 70° arc and
+1.12 s recovery. Sweeps retain the 0.60 s tell and can be ducked with a planted
+kneel. The detailed attacks are scoped to the opening route.
+
+Combat camera aim is 1.18 m over the feet. The shoulder offset is 0.40 of the arm
+direction, with 1.15 m eye rise and 3.65 m distance plus 0.42 m per metre of actor
+spread. Focus is capped at 4.5 m horizontal and 2.4 m vertical. Obstacle padding is
+0.35 m; shots below 2.1 m clear use the traversal camera. Engage, release and focus
+easing use 7, 5 and 9 per second and the settled blend is 0.005. Rendered pose
+history is sampled at most every two fixed ticks, bounded to six seconds plus a
+0.45 s post-fight collection tail within the same bound, and requires 0.35 s to play.
+Playback is 0.35× with the live simulation frozen.
+
+The three scenic crows circle at x 23.5 with radii 9 and 5.8 m. Base height is
+5.1 m, increasing by 0.54 m between birds with a 0.46 m bob. Phase/period/scale:
+0.04/10 s/0.74, 0.18/12 s/0.60, 0.82/14 s/0.68. Wings pivot 0.21 m from the
+unit model center and flap at 3.6 Hz, blended into a glide by orbit phase.
+
+Scene counters on Chromium 158 SwiftShader, from the final trace plus six still
+cameras. Cliff Seam measures 70 calls and 195,962 triangles with its revised
+approach and extra torii (previous ceiling 70 / 176,946). The Cedar Shrine uses
+83 calls and 289,514 triangles, including the flock and the batched bridge dressing.
+Both fit the unchanged 300 calls / 500,000 triangles Tier-1 ceilings.
+
+The covered route took 20.67 expert simulation seconds and the rope route 19.55.
+The bot reached all three shared checkpoints on each route, observed the gate
+closed until the courtyard was clear, and entered results only at the shrine.
+These are automated timings. First-time player duration is unmeasured.
+
+Final verification: the changed levels pass their browser stages (including the
+new level's exact rechecked scene ratchet and visual frames). Camera-room reports
+no cropped ticks on the covered bridge. The refreshed Darwin and Linux reference
+frames disagree by at most 75 of 230,400 pixels for Cliff Seam and 12 for Cedar
+Shrine at pixelmatch threshold 0.1. REACHABLE covers both opening paths and the
+original campaign. PITCH_ASSIST, RUN_METRIC, AMBIENT_MOTION, FIGHT, and the touch
+chapter stage also pass. Real Chromium keyboard checks showed the kneel ducking a
+sweep, an airborne kick landing once and staggering its target, and replay
+advancing while live ticks and player position stood still. The new kneel and
+kick also responded to actual Chromium touch events.
