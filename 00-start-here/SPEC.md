@@ -5,19 +5,19 @@ The output of Phase 0 (P0.1). Every line below traces to a closed entry in
 one disagree, that one wins and this one has a bug. The look is governed by
 [`STYLE-BIBLE.md`](STYLE-BIBLE.md); movement numbers by [`MEASUREMENTS.md`](MEASUREMENTS.md).
 
-**The 20-second test (D-032):** *Start in a courtyard square with circling crows
-and three swordsmen. Learn the sword, kneel, and airborne kick. Clear the gate,
-cross timber to the cedar grove, and choose the covered bridge or the rope
-shortcut to the shrine. The route is one continuous scene with one finish.*
-The original four mountain chapters and courtyard campaign are still available
-from Chapters.
+**The 20-second test (D-033, D-034).** The courtyard opens with three swordsmen
+under circling crows. Duck or sidestep a crow dive, clear the guards with the sword
+and airborne kick, then choose a wooden bridge to the Cedar Shrine. Climb the
+mountain, choose a second crossing at
+Watchtower Ridge, and reach the summit in one run. Chapters on the title still offers
+the original levels, including The Courtyard.
 
 ---
 
 ## 1. Premise
 
 > A ragged exile in a straw hat climbs a mountain of ink and mist toward the fortress at its
-> summit, reading the vermilion torii for where to go and the crows for when.
+> summit, reading the vermilion torii for where to go and the perched crows for when.
 
 *PROVISIONAL (OQ-001): the interview never asked the premise question, so this sentence is drafted
 from what is already locked: the title, the character in STYLE-BIBLE §7, and the ascent in Q5.
@@ -25,28 +25,32 @@ No story systems hang off it. It is framing, not a mechanic.*
 
 ## 2. Core verb: leap / traversal (Q1)
 
-D-032 adds a closer camera and kneel/airborne kick to the opening fight. Holding C
-kneels, Space followed by E performs an airborne kick, and J keeps the sword.
-R can replay a recent fight in slow motion; this plays recorded poses and the
-fight resumes from the same simulation tick afterward.
+Campaign fights use closer framing
+(D-032, D-033). J swings the sword, holding C kneels under sweeps, and pressing E
+in the air performs a kick. R replays a recent exchange in slow motion from
+recorded poses. Play resumes from the same simulation tick.
 
-Not a chase, and not combat beyond one fenced exception (D-023, ruled by Tim): the swordsman, fought with the
-sword slash in the fixed tick, on his own ground, with no route to choose and no random number. Every level's
-test stays a deterministic, replayable path, the fight included. The measured traversal moves (Q2) are:
+In the Cedar Shrine courtyard, one bird at a time warns and swoops while a guard
+stands. Hold C to duck or sidestep its line. Contact briefly interrupts offensive
+moves and sprinting. Only the swordsmen determine when the gate opens (D-034).
+
+Swordsmen use deterministic movement and combat on their own ground (D-023).
+The campaign's branch choices are for the player. The measured traversal moves (Q2) are
 `ground · jump · double · dash · dashjump · wall · climb · platform`.
 
 **Signal channels (Q2, Q2a):**
 - **Vermilion means WHERE.** It appears only on torii, set in sequence along the path as waypoints.
   It never appears on a crow, a hazard, the character, terrain or UI (D-003).
-- **A crow lifting off means WHEN.** A lift-off is keyed to a hazard's timer.
-- **Nothing translates except the player and hazards.** A perched crow may turn its head (rotation
-  in place). The opening courtyard also has a designated flying flock (D-032);
-  its flight is separate from the timing cue. Mist and pines do not animate.
+- **A perched cue crow's lift-off means WHEN.** It is keyed to its hazard's timer.
+- Translation is limited to the player, hazards, swordsmen, moving platforms and the
+  Cedar Shrine courtyard flock (D-023, D-032, D-034). The flock has its own warning
+  and dive. A perched cue crow may turn its head in place. Mist and pines stay still.
 
 ## 3. Core loop: 30–90 s (Q3)
 
-Arrive at a torii. Read the route along the seam. Wait for the crow. Go. The next torii comes
-into view, and that one is the checkpoint. A core loop is 2–3 segments.
+Arrive at a torii. Read the route along the seam. At a timed crossing, go when
+the perched crow lifts off. The next torii comes into view and marks the checkpoint.
+A core loop is 2–3 segments.
 
 | measure | target | enforced by |
 |---|---|---|
@@ -58,49 +62,49 @@ A **segment** is the run between consecutive torii: spawn → each checkpoint �
 **segments = `checkpoints.length + 1`**. There is one definition, `segmentsOf()` in
 `tools/lint-level.mjs`, and both the linter and the bot use it.
 
-## 4. Win condition and session length (Q4)
+## 4. Win condition and session length (Q4, D-033)
 
-- **You win by arriving** at the goal of the last chapter. There is no score, par time, rank
-  or unlock. The results state reads `COMPLETE` and nothing else. In the courtyard (chapter 5,
-  D-026) the arrival counts once every swordsman of the level is down, and its gate is shut until
-  then: `goal.once_clear`. It is still arriving that wins.
-- **Session length is a content budget:** 4 chapters × 5 segments = **20 segments, 8–12 min** for
-  a first-time player, and the courtyard after them: one checkpoint, two segments, one fight. Production grows by adding chapters, not by stretching them: 12 × 5 ≈ 30 min.
-- Chapters 2 to 4 are **5 ± 1 segments** (linter `CHAPTER_LENGTH`, which runs on chapters 1 to 4).
-  Chapter 5 is not a climb and is not held to it (D-026). Chapter 1's length is not
-  fixed. It is an output of the teach rate, which the vertical slice will measure
-  (`CHAPTER_LENGTH_PENDING`).
+- **Campaign completion is arrival at the Summit Ridge goal.** Interior goals move the run
+  to the next area automatically. At a goal that uses `once_clear`, the gate opens after
+  every swordsman in that area is down. Results show `COMPLETE` and the way back to the title.
+- **15–20 minutes** is the plan's first-clear target for a new player. Per-area bot times
+  measure reachability and provide regression coverage. First-clear times need a human playtest.
+- The linter still uses **5 ± 1 segments** for the Chapter 2–4 length warning. Chapter 1's
+  length derives from its teaching requirements. These are level-authoring constraints.
 
-## 5. Chapter list (Q5)
+## 5. Campaign order and chapter selection (Q5, D-033)
 
-Normal Play starts the D-032 courtyard-to-shrine route. The original chapter sequence
-below remains selectable. The opening route has two tested crossings that rejoin at
-the shrine torii, and reaches results only at the shrine.
+Normal **Play** starts the six-area campaign. The shrine and watchtower each have two crossings
+which rejoin before the exit. The next area loads at its authored spawn. The run clock and
+death count carry forward, and each area has its own checkpoint sequence.
 
-Four chapters climbing one mountain and a fifth at its top (D-026), **one level file per chapter**. Each chapter declares
-`moves_allowed`, and the linter rejects any `via` outside it, because chapter agents cannot see
-each other. Teaching order has to live in the data.
+| order | area | level file | role in the journey |
+|---|---|---|---|
+| 1 | The Cedar Shrine | `06-cedar-shrine` | Courtyard fight, timber bridge and cedar grove. The covered crossing and rope shortcut rejoin below the shrine. |
+| 2 | The Lower Stair | `01-lower-stair` | Ground and jump, with the first hazard-timed crow cue. |
+| 3 | The Cliff Seam | `02-cliff-seam` | Wall movement, double jump and climb. |
+| 4 | The Drifting Stones | `03-drifting-stones` | Moving platforms and dash. |
+| 5 | Watchtower Ridge | `07-watchtower-ridge` | Upper plank switchbacks or a lower rope shortcut, then two guards at a shared gate and a last timber span under the tower. |
+| 6 | The Summit Ridge | `04-summit-ridge` | Compound dash jump and the final torii. |
 
-| ch | title | moves added | running total | one line |
-|---|---|---|---|---|
-| 1 | The Lower Stair | ground, jump, climb | 3 | Cut-stone paths and straight stairs at the cliff base, plus the first crow cue. **This is the vertical slice.** |
-| 2 | Fracture Wall | wall, double | 5 | Sheer faces and narrow ledges. Airborne cliff work, still native to the cliff. |
-| 3 | The Hanging Shrines | platform, dash | 7 | Shrines built against the cliff, lifts that run along the cliff face, gaps and timing arriving together. |
-| 4 | The Summit Fortress | dashjump | 8 | Pagoda roofs, densest timing, a mastery beat rather than new content. Its last torii leads on to chapter 5. |
-| 5 | The Courtyard | none | 8 | D-026. The walled yard of Tim's painting: a walk in through a gate, three swordsmen who come at him together, and the tiled gate at the far side, shut until the yard is clear. Its goal is the win. |
+Each area has its own level file and `moves_allowed` declaration. The indexed Chapter 1–4
+sets are cumulative in the order above. Chapter numbers above 4 and the gym allow all eight
+traversal moves, while individual routes declare their requirements through `critical_path`.
+`dashjump` combines two familiar moves. Every moving platform attaches to the cliff mass (Q2b).
 
-Climb and wall are what the §5 cliff seam affords. Dash is the move that fights it, so it comes
-late. `dashjump` combines two moves the player already knows, so it is never taught: the player
-discovers it. Every platform attaches to the cliff mass (Q2b).
+**Chapters** remains the entry point for direct level selection. Starting one of the
+original numbered chapters follows the legacy progression from that chapter through the
+original **The Courtyard** (`05-courtyard`), with Continue between chapters. The Cedar Shrine
+and Watchtower Ridge finish at their own exits when chosen directly.
 
 ## 6. Failure model (Q6)
 
 1. **One way to die.** Falling below the fall plane and touching a hazard both enter `death`.
    A hazard is a moving fall plane.
 2. **No lives, no game over.** A death costs only the current segment.
-3. **Respawn at the furthest torii reached**, never an earlier one.
-4. **Hazards are a pure function of the world clock** (`phase + t·speed`) and never reset. You
-   respawn, wait for the crow, then go.
+3. **Respawn at the furthest torii reached in the active area**, or its spawn.
+4. **Hazards are a pure function of the active area’s clock** (`phase + t·speed`). A death
+   keeps that clock running. Respawn, wait for the crow, then go.
 5. **Respawn:** target ≤ 0.5 s; the CI ceiling is 1.2 s. The H2.5 feel test picks the value.
 6. **Deaths are counted per segment and never shown.** That count is the teach-rate measurement
    that sets chapter 1's length.
@@ -141,23 +145,23 @@ what *does* exist.
 | # | Refused | Decision | Kind | Check | Status |
 |---|---|---|---|---|---|
 | 1 | Enemies other than the swordsman (D-023 allows him, as the `enemies` list): charger, ranged, blocker. Any stat on an enemy in level data (`hp`, `aggroRadius`): how he fights is one table in code, not level data. The patroller lives in `hazards`. | Q1, Q7, D-023 | schema | `enemies=[{"id":"a","type":"charger","pos":[0,0,0],"facing":0}]` `enemies=[{"id":"a","type":"swordsman","pos":[0,0,0],"facing":0,"hp":2}]` `enemies=[{"id":"a","type":"swordsman","pos":[0,0,0],"facing":0,"aggroRadius":5}]` | enforced |
-| 2 | Combat verbs and input. Exceptions: the sword slash (D-023) and the opening fight’s kneel, kick, and two readable enemy windups (D-032) | Q1, D-022, D-023 | src | `attack` `strike` `combo` `parry` `hitstop` | enforced |
+| 2 | Combat verbs and input. Exceptions: the sword slash (D-023) and the kneel, kick, and two readable enemy windups in campaign fights, including the standalone Cedar Shrine and Watchtower Ridge (D-032, D-033) | Q1, D-022, D-023, D-032, D-033 | src | `attack` `strike` `combo` `parry` `hitstop` | enforced |
 | 3 | Pursuit AI: choosing a route, or following the player off a swordsman's own ground. A swordsman walks straight at the warrior on one box top and stops at its edge (D-023) | Q1, D-023 | src | `aggro*` `pathfind*` `navmesh` `chase*` | enforced |
 | 4 | A ninth move | Q2 | schema | `critical_path[1].via="glide"` | enforced |
-| 5 | A ninth traversal move, in code. The scenic crow’s glide is visual (D-032) | Q2 | src | `glide*` | enforced |
+| 5 | A ninth traversal move, in code. Gliding flight belongs to the courtyard birds (D-032, D-034) | Q2 | src | `glide*` | enforced |
 | 6 | Pickups and collectibles | Q3 | schema | `collectibles=[]` | enforced |
 | 7 | Pickups, in code | Q3 | src | `collectible*` `pickup*` | enforced |
 | 8 | Ordered-state puzzles and interactables (bell, plate, lever, rope, torch, a gate or door the player works), and triggered platforms. The gate of a goal that waits (D-026) is allowed because it is neither: nothing is worked, it is level geometry that shows whether the goal counts yet | Q3, Q2c, D-026 | schema | `interactables=[]` `platforms[0].loop="triggered"` | enforced |
 | 9 | Any win but arriving. `goal.once_clear` (D-026) is not another win: it is when the arrival counts, it is refused on a level with no swordsman, and no other goal type exists | Q4, D-026 | schema | `goal.type="collect_all"` `goal.type="defeat_all"` `goal.type="strike"` `goal.once_clear=true` | enforced |
 | 10 | Score, par time, rank | Q4 | schema | `score=1` `par_time=1` `rank=1` | enforced |
 | 11 | Score, par time, rank, in code | Q4 | src | `score` `par_time` `rank` | enforced |
-| 12 | A second critical_paths field in a level. D-032 uses two authored crossings with one shared shrine ending and a harness route for each. | Q3, Q5 | schema | `critical_paths=[]` | enforced |
+| 12 | A second critical_paths field in a level. The Cedar Shrine and Watchtower Ridge each have two authored crossings that rejoin. Alternate paths are harness fixtures. | Q3, Q5, D-032, D-033 | schema | `critical_paths=[]` | enforced |
 | 13 | Fire hazard, and any hazard that does damage | Q2c, Q6 | schema | `hazards[0].type="fire"` `hazards[0].damage=1` | enforced |
-| 14 | Health, lives, damage, knockback, invulnerability, game over. A swordsman's cut is a death like a fall (D-023); he falls on a counted hit. D-032 allows a small grounded enemy recoil from a kick | Q6, D-023, D-032 | src | `health` `hp` `lives` `damage` `knockback` `invuln*` `iframe*` `game_over` | enforced |
+| 14 | Health, lives, damage, knockback, invulnerability, game over. A swordsman's cut is a death like a fall (D-023); he falls on a counted hit. Detailed fights allow a small grounded enemy recoil from a kick. A courtyard swoop briefly interrupts offensive moves and sprint (D-034) | Q6, D-023, D-032, D-033, D-034 | src | `health` `hp` `lives` `damage` `knockback` `invuln*` `iframe*` `game_over` | enforced |
 | 15 | Saves and unlocks: nothing about a run is stored, and no chapter is ever locked. The chapter list (D-025) is allowed because it is neither: it lists every chapter, always, and starts the one chosen | Q4, Q6, D-025 | src | `local_storage` `session_storage` `indexed_db` `unlock*` `chapter_lock*` | enforced |
 | 16 | A light with a direction | STYLE §1 | schema | `lighting.sunAngle=[0,0]` `lighting.intensity=1` | enforced |
 | 17 | Multiplayer or a backend | playbook §3 | src | `web_socket` `rtc_peer_connection` | enforced |
-| 18 | Ambient motion: anything translating except the player, hazards, swordsmen (D-023), and the courtyard flock (D-032). Moving platforms are allowed as the `platform` move (Q2; OQ-054). Shader-only motion is not seen | Q2a | harness | `ambient-motion` | enforced |
+| 18 | Ambient motion: anything translating except the player, hazards, swordsmen (D-023), and the Cedar Shrine courtyard flock (D-032, D-034). Moving platforms are allowed as the `platform` move (Q2; OQ-054). Shader-only motion is not seen | Q2a | harness | `ambient-motion` | enforced |
 | 19 | Dialogue, cutscenes, text in the world (three.js text and DOM-in-world APIs) | STYLE §9.10 | src | `dialogue*` `cutscene*` `subtitle*` `text_geometry` `font_loader` `css2_d` `css3_d` | enforced |
 | 20 | A death counter or any run metric shown to the player. `deaths` exists legitimately for the harness, so the check is behaviour: visible text must not depend on run history. Out of scope: the `~` dev overlay, which shows world time in production too (OQ-054 #3). One exception (D-025): a move's teach line, at the game's front door only, comes back at a place where the player has missed twice or stood for some seconds. It says how the move is made and shows no count; the page this stage runs on never has it | Q4, Q6, D-025 | harness | `run-metric` | enforced |
 | 21 | Procedurally generated levels (Blender assets authored as code are not this) | playbook | src | `procedural_level*` `perlin*` `simplex*` `level_gen*` `generate_level*` | enforced |

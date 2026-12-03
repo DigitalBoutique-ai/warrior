@@ -20,7 +20,8 @@ re-opens the gym. The moveset is frozen.
 Signal channels, locked:
 - **Vermilion means WHERE.** Torii only, in sequence along the path as waypoint markers (§4).
   Never on a crow, never on a hazard. Under the 1% budget.
-- **Crow motion means WHEN.** A lift-off is keyed to a hazard's timer.
+- **A perched cue crow's lift-off means WHEN.** It is keyed to a hazard's timer.
+  The courtyard flock follows D-032 and D-034.
 - `speed` and `phase` on patrollers are mandatory linter errors, same severity as a missing `via`.
 - `HAZARD_ON_PATH` stays a static check. Moving-hazard collisions are the nav bot's job, and the
   spec says so, so nobody expects the linter to catch them.
@@ -28,6 +29,9 @@ Signal channels, locked:
 implemented_by: 1191a34 (NOT rows 4-5: no ninth move, schema and src), 19234ab (B-1: patroller `speed`/`phase` mandatory), f24a9ac (crow cue: a lift-off keyed to its hazard's timer, crow motion means WHEN)
 
 ## Q2a — Ambient crows: **confirmed, with a sharper rule.** CLOSED
+
+**Courtyard exception added by D-032 and extended by D-034.** The original rule below
+governs ambient scenery and the perched hazard cues outside that encounter.
 
 Yes: if lift-off always means a timing cue, ambient crows can never lift off. A moving ambient
 element is a false positive in the one channel the game uses to say "go now," and signal
@@ -113,6 +117,9 @@ implemented_by: 19234ab (schema: `collectibles` and `interactables` cut), 1191a3
 
 ## Q4 — Win condition and session length: **A, with three amendments.** CLOSED
 
+**Updated for the campaign by D-033.** The normal run finishes at Summit Ridge.
+The original timing arithmetic below records the earlier four-chapter scope.
+
 **Narrowed (2026-11-12, D-026).** Win is still *arrive*. In chapter 5 the arrival counts once every swordsman of
 the level is down (`goal.once_clear`); no other goal type exists, and there are five chapters, not four.
 
@@ -185,6 +192,9 @@ Par time per chapter, taken from the bot's own runs, is deferred post-gold. Agre
 implemented_by: afb3e4b
 
 ## Q5 — Chapter structure: **A, with the move order changed.** CLOSED
+
+**Updated for the campaign by D-033.** See SPEC §5 for the active sequence and
+the current move declarations. The original order below records the Phase 0 proposal.
 
 Four fixed chapters climbing one mountain, one level file each, per-chapter `moves_allowed`
 declared in the level JSON and enforced by the linter. B and C are both rejected for the reasons
@@ -1636,6 +1646,9 @@ implemented_by: 525faac (B-79 red: the fixture, check:fight rule 5 and the lint:
 
 ## D-025 — a move's line on screen where a chapter first needs it, and a chapter list on the title. Narrows NOT rows 15 and 20; extends D-022. DECIDED
 
+**Default entry updated by D-032 and D-033.** Play starts the campaign at The Cedar Shrine.
+Chapters remains available for direct selection.
+
 **Ruled by Tim** (2026-11-12, `PROMPT-TEACH-AND-CHAPTER-SELECT.md`, from play on the live site): "level 2 can't
 jump the wall, when do i go to level in the square?" The brief fixes: reproduce the wall as a player would before
 changing anything; the first time a chapter's path needs a move not used before in this visit, one short line on
@@ -1693,6 +1706,9 @@ in the square" (the courtyard of Tim's painting) does not exist and is a separat
 implemented_by: 7cd56eb (step 1 and the move check: the probe), 3caf66b (the rule, the lines, the chapter list, check:teach, the reachable checks), 7399844 (a dash jump made off an edge counts as made), a35952b (what the list stands over is inert while it is open)
 
 ## D-026 — chapter 5, the courtyard of the painting: three swordsmen at once, and a goal that waits until the yard is clear. Narrows NOT rows 8 and 9 and Q3's refusal of a gate; extends D-024 and D-025. DECIDED
+
+**Legacy sequence after D-033.** The original courtyard stays in Chapters. Its role as
+chapter 5 after Summit Ridge applies to a run begun from an original chapter in Chapters.
 
 **Ruled by Tim** (2026-11-12, `PROMPT-COURTYARD.md`, from play on the live site: "when do i go to level in the
 square?"). The brief fixes: `05-courtyard`, "The Courtyard", chapter 5; "A short walk in through a gate, then one
@@ -2041,13 +2057,67 @@ implemented_by: 539a703 (solid cliff, render budgets and visual checks)
 
 ## D-032 — finish the first playable courtyard-to-shrine route. Updates Q1, Q4, Q5, and D-026. PROVISIONAL
 
+**Default finish updated by D-033.** From Play, the shrine leads into the mountain campaign.
+The stand-alone Cedar Shrine keeps its own finish. **Flock behavior updated by D-034.**
+
 Tim requested a continuous opening with the courtyard fight and visible flying crows, wooden
 bridges, a route choice, close-up combat, kneeling and jump kicks on C/E, and slow-motion replays.
 The opening route has one level and one result screen at the shrine; it starts inside the existing
 courtyard and its gate opens on a combat clear. The covered path and the rope shortcut rejoin
 before the same final checkpoint. The mountain campaign remains a separate selectable sequence.
 
-The scenic flock is a narrow exception to the ambient motion rule. Its flight is distinct from
-the hazard-timed crow cue. The combat camera follows only live encounters in the new slice.
+The original scenic flock established a narrow exception to the ambient motion rule. D-034
+adds swoops to that flock while keeping it separate from the hazard-timed crow cue. The
+combat camera follows only live encounters in the new slice.
 Replay plays a recorded exchange and does not run simulation or recalculate hits. The existing
 measured movement budgets still apply to traversal.
+
+
+## D-033 — connect the opening and mountain areas through one summit finish. PROVISIONAL
+
+**2026-11-29.** Tim requested a longer continuous run with wooden bridges, changes of direction,
+route choices and detailed close combat. Normal Play uses this authored sequence
+
+`06-cedar-shrine → 01-lower-stair → 02-cliff-seam → 03-drifting-stones → 07-watchtower-ridge → 04-summit-ridge`.
+
+- **Completion (Q4).** Reaching an interior goal joins the next area without a Continue prompt.
+  The last goal at Summit Ridge shows the single campaign result. Gate rules still use
+  `goal.once_clear` where authored. Chapters preserves direct selection, including the original
+  D-026 Courtyard. Starting an original chapter there retains its legacy progression. The
+  Cedar Shrine and Watchtower Ridge can also be played individually.
+- **Joins and retries (Q5, Q6).** Prepare the destination before installing its scene. Carry the
+  run clock, death count and music across the join. Use the destination's authored spawn and
+  camera. Checkpoints, hazards and the replay buffer belong to the active area. During a slow
+  load, hold the exit frame and show a status message. A failed load offers a retry.
+- **Routes (Q3, Q5, NOT #12).** The Cedar Shrine has a covered crossing and a rope shortcut.
+  At Watchtower Ridge, upper plank switchbacks and a lower rope shortcut rejoin before a
+  shared courtyard with two guards. After the gate opens, a final timber span leads under
+  the watchtower. Keep both alternatives in harness route fixtures with one
+  `critical_path` in each level file. Traversal uses the existing measured move limits.
+- **Fights (Q1, NOT #2 and #14).** Campaign fights use the D-032 close camera, sword,
+  kneel, airborne kick and deterministic enemy windups. These controls and framing also
+  apply to Cedar Shrine and Watchtower Ridge when played on their own. Slow motion plays
+  recorded poses. The opening courtyard flock also has D-034 swoops. Hazard-timed perched
+  crows elsewhere still mark when to cross.
+- **Pace.** The [continuous journey plan](CONTINUOUS-JOURNEY-PLAN.md) targets 15–20 minutes
+  for a first clear. A bot route can prove the joins and crossings. First-player pace and
+  how players read the turns, fights and branches remain playtest questions (OQ-087).
+
+
+## D-034 — realistic courtyard crows with telegraphed swoops. Updates Q2a, D-032, and D-033. PROVISIONAL
+
+**2026-11-29.** Tim requested realistic courtyard crows that dive at the player.
+The Cedar Shrine opening uses a vertex-shaded 3D flock with layered feathers,
+articulated wings and talons, and distinct circling, warning, dive and pullout poses.
+
+While the player is in the courtyard and a swordsman is standing, one bird at
+a time can telegraph and make a deterministic swoop. The player can hold C
+to kneel or sidestep its line. Contact briefly interrupts offensive moves and
+sprinting. The player keeps movement control and can recover in place. The gate
+opens only when the swordsmen fall.
+
+Normal Play and the stand-alone Cedar Shrine use this encounter. The perched
+crows are still timed to their own hazards. The ambient motion exception
+remains specific to the Cedar Shrine flock. Check the real-input defense,
+the live warning and recovery, and the existing replay and graphics gates.
+See MEASUREMENTS “D-034 courtyard crow flight”.

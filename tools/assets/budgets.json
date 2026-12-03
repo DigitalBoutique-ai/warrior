@@ -150,7 +150,11 @@
     },
     "06-cedar-shrine": {
       "draw_calls": 83,
-      "triangles": 289514
+      "triangles": 347678
+    },
+    "07-watchtower-ridge": {
+      "draw_calls": 63,
+      "triangles": 278048
     }
   },
   "classes_basis": "D-020 (Tim): a hero asset is an externally authored or generated model with its own painted texture. These are CEILINGS for the class, ruled, not measured: about 30k triangles and a 1024 px texture per asset. One texture, one material, one draw call are the kit's own rule, kept (PROVISIONAL, OQ-070). Every hero asset still has its own line in assets, set AT its measured value, and that line may not pass these. There is no bytes ceiling: none has been measured yet.",

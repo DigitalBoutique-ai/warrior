@@ -2173,5 +2173,13 @@ about sightlines at the end of the summit stone's sweep.
 ## OQ-086 — courtyard-to-shrine playtest (D-032)
 
 The opening can validate the route choice, crowd readability, and whether closer framing helps
-players read guard attacks. Measure a first visit before adding distance. The full mountain
-journey remains a subsequent phase of the continuous journey plan.
+players read guard attacks. OQ-087 carries these first-player questions into the linked campaign.
+
+
+## OQ-087 — full campaign pace and route readability (D-033)
+
+Run a first-visit playtest from Play on keyboard and touch. Record time to the Cedar Shrine
+and time to the Summit Ridge finish against the 3–5 and 15–20 minute targets. Watch where
+players hesitate at each fork, whether they can read the landing and return from a fall,
+and whether the close camera keeps both ridge guards readable. Observe join delays on a
+phone and confirm the status and retry actions make sense on a slow or failed load.

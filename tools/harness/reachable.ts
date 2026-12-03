@@ -3,11 +3,11 @@
 // Every other stage opens /?harness=1&level=<id>, so it can reach any level whatever the game's own
 // front door does. That is how chapter 1 merged reachable by the bot and by nobody else: ?level= was
 // honoured only in harness mode and the default was the gym. This stage asks the missing question,
-// "can a person who loads the game with no query string reach the first chapter and finish it?"
+// "can a person who loads the game with no query string reach the opening and finish the campaign?"
 //
 //   1. PRODUCTION bundle (dist/, its own preview server), the bare URL, no query string at all:
 //      the title screen (D-022) -> Enter -> which level loaded (body[data-level], set on install, never rendered).
-//      It must be the entry chapter: the lowest-numbered chapter >= 1 in levels/ (a chapter, never the gym).
+//      It must be the campaign opening at Cedar Shrine.
 //      D-022 put the title screen at this door, so this step is also where it is held to its brief: the
 //      painting, the two buttons and the two credit lines are shown, nothing sets the name again in HTML,
 //      Enter passes it, a press made before the game is ready is not lost, and a page with a test or tool
@@ -17,21 +17,19 @@
 //      no audio file before the Play press; after it a context that runs, the music started as a loop, and a
 //      jump that starts the jump's sound; the mute key writes the one cookie; a hidden tab suspends the
 //      context; and a bare page never opens a context or fetches a sound.
-//   2. FINISH it: the harness bundle with ?harness=1 and NO level param, so the game picks the level by
-//      its own default exactly as for a player; the nav bot plays it; the run must end in `results` on
-//      that same level.
-//   3. PROGRESS (D-014 fix 3): at results, press Enter as a player would. It must load the next chapter
-//      (src/systems/progression.ts: lowest chapter above this one), which the bot then plays too, and so
-//      on down the chain; after the last chapter Enter must return to the menu. And every chapter >= 1
-//      level in levels/ must be on that chain, or a chapter shipped that no player can reach.
+//   2. FINISH the campaign with deterministic input and the game's own automatic handoffs. Check the
+//      entire order, the arrival and departures of the two branch levels, and the one final results screen.
+//   3. Check the alternate routes and finish the original chapter-select run with Enter after each
+//      result, preserving D-014's older progression checks.
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FIXED_HZ, Stage, VIEWPORT, guard, openGame, type Ctx, type StageResult } from './lib.ts';
-import { chapterChain, entryLevel as entryOf, JOURNEY_ENTRY_ID, type LevelRef } from '../../src/systems/progression.ts';
+import { FIXED_HZ, Stage, VIEWPORT, fmt, guard, hdist, openGame, wp, type Ctx, type StageResult } from './lib.ts';
+import { campaignChain, chapterChain, entryLevel as entryOf, JOURNEY_ENTRY_ID, WATCHTOWER_ID, type LevelRef } from '../../src/systems/progression.ts';
 import { paths as journeyPaths } from '../levelgen/cedar-shrine-06.mjs';
-import { NAV_CONFIG, walk } from './nav.ts';
+import { paths as ridgePaths } from '../levelgen/watchtower-ridge-07.mjs';
+import { NAV_CONFIG, walk, type WalkResult } from './nav.ts';
 import type { Page } from '@playwright/test';
 import { chaptersFit, keepZone, titleFit } from './title-fit.ts';
 import { INPUT_CONFIG } from '../../src/engine/input.ts';
@@ -88,7 +86,10 @@ function levelRefs(root: string): LevelRef[] {
     .map((l) => ({ id: l.id, chapter: l.chapter }));
 }
 
-/** The level a player must meet first: the the journey when present, otherwise the first numbered chapter (progression.ts). */
+const originalChapters = (refs: readonly LevelRef[]): LevelRef[] =>
+  chapterChain(refs.filter(({ id }) => id !== JOURNEY_ENTRY_ID && id !== WATCHTOWER_ID));
+
+/** The level a player must meet first: the journey when present, otherwise the first numbered chapter. */
 export function entryLevel(root: string): LevelRef | null {
   return entryOf(levelRefs(root));
 }
@@ -384,9 +385,10 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
       // All of it as a player: the production page has no harness API, so every step is a real key or click, and
       // what is read is what the page shows (which level loaded, the sounds started, the teach line's element).
       const refs = levelRefs(ctx.root);
-      const original = chapterChain(refs.filter((r) => r.id !== JOURNEY_ENTRY_ID));
-      const opening = refs.find((r) => r.id === JOURNEY_ENTRY_ID);
-      const chapterFiles = (opening ? [opening, ...original] : original).map((r) => JSON.parse(readFileSync(join(ctx.root, 'levels', `${r.id}.json`), 'utf8')) as { id: string; chapter: number; title: string; critical_path: unknown[]; enemies?: { id: string }[] });
+      const original = originalChapters(refs);
+      const chapterFiles = refs.filter((r) => r.chapter >= 1)
+        .sort((a, b) => Number(b.id === JOURNEY_ENTRY_ID) - Number(a.id === JOURNEY_ENTRY_ID) || a.chapter - b.chapter)
+        .map((r) => JSON.parse(readFileSync(join(ctx.root, 'levels', `${r.id}.json`), 'utf8')) as { id: string; chapter: number; title: string; critical_path: unknown[]; enemies?: { id: string }[] });
       const listOf = (p: Page): Promise<{ open: boolean; rows: { id: string; text: string; disabled: boolean }[]; focus: string | null }> => p.evaluate(() => ({
         open: (document.getElementById('chapters')?.getClientRects().length ?? 0) > 0,
         rows: [...document.querySelectorAll<HTMLButtonElement>('#chapters-list button')].map((b) => ({ id: b.dataset['level'] ?? '', text: b.textContent ?? '', disabled: b.disabled })),
@@ -415,6 +417,21 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
         const under = await pick.evaluate(() => ['title-play', 'title-help', 'title-chapters'].filter((id) => { document.getElementById(id)?.focus(); return document.activeElement?.id === id; }));
         await pick.evaluate(() => document.querySelector<HTMLElement>('#chapters-list button')?.focus());
         st.check('with the chapter list open, the title\'s buttons under it cannot take the focus', listed.open && under.length === 0, under.length ? `took the focus: ${under.join(', ')}` : 'Play, How to play and Chapters all refuse it');
+        const focusBounds = () => pick.evaluate(() => {
+          const row = document.activeElement as HTMLElement | null;
+          const pos = row?.getBoundingClientRect();
+          const id = row?.dataset['level'] ?? '(none)';
+          const visible = Boolean(pos && pos.top >= 0 && pos.bottom <= innerHeight + 0.5);
+          return { id, visible };
+        });
+        for (let i = 1; i < chapterFiles.length; i++) await pick.keyboard.press('ArrowDown');
+        const lastFocused = await focusBounds();
+        for (let i = 1; i < chapterFiles.length; i++) await pick.keyboard.press('ArrowUp');
+        const firstFocused = await focusBounds();
+        st.check('the focused chapter stays in view when stepping through the compact list',
+          lastFocused.visible && lastFocused.id === chapterFiles.at(-1)?.id &&
+          firstFocused.visible && firstFocused.id === chapterFiles[0]?.id,
+          `${lastFocused.id} ${lastFocused.visible ? 'in view' : 'off screen'}, then ${firstFocused.id} ${firstFocused.visible ? 'in view' : 'off screen'}`);
         const silent = await pick.evaluate(() => window.__audioProbe?.contexts ?? -1);
         for (let i = 0; i < chapterFiles.indexOf(cliffSeam!); i++) await pick.keyboard.press('ArrowDown');
         const focused = (await listOf(pick)).focus;
@@ -496,8 +513,9 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
         const levelIs = (id: string, ms: number): Promise<boolean> => roam.waitForFunction((want8) => document.body.dataset['level'] === want8, id, { timeout: ms }).then(() => true).catch(() => false);
         await roam.keyboard.press('KeyC'); // the list's own key, at the title
         const byKey = (await listOf(roam)).open;
-        const last = chapterFiles[chapterFiles.length - 1]!;
-        await roam.click(`#chapters-list [data-level="${last.id}"]`, { timeout: 5000 }).catch(() => {});
+        const last = original.at(-1)!;
+        const clickError = await roam.click(`#chapters-list [data-level="${last.id}"]`, { timeout: 5000 })
+          .then(() => '').catch((err: Error) => err.message.split('\n').at(-2) ?? err.message);
         const wentLast = await levelIs(last.id, 20000);
         await roam.waitForFunction(() => document.getElementById('title')?.hidden === true, null, { timeout: 5000 }).catch(() => null);
         let pausedThere = false;
@@ -509,7 +527,7 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
         await roam.waitForFunction(() => (document.getElementById('title')?.getClientRects().length ?? 0) > 0, null, { timeout: 5000 }).catch(() => null);
         await roam.keyboard.press('Enter');
         const backToFirst = await levelIs(want!.id, 20000);
-        st.check('Play starts the first chapter, even after another was chosen and left', byKey && wentLast && pausedThere && backToFirst, `the list ${byKey ? 'opened on its key' : 'did NOT open on its key'}; chose ${last.id}: ${wentLast ? 'loaded' : 'NOT loaded'}; ${pausedThere ? 'paused' : 'NEVER paused'}, back to the title, Play: ${backToFirst ? `loaded ${want!.id}` : `level is "${await roam.evaluate(() => document.body.dataset['level'] ?? '(none)')}"`}`);
+        st.check('Play starts the first chapter, even after another was chosen and left', byKey && wentLast && pausedThere && backToFirst, `the list ${byKey ? 'opened on its key' : 'did NOT open on its key'}; chose ${last.id}: ${wentLast ? 'loaded' : 'NOT loaded'}; ${pausedThere ? 'paused' : 'NEVER paused'}, back to the title, Play: ${backToFirst ? `loaded ${want!.id}` : `level is "${await roam.evaluate(() => document.body.dataset['level'] ?? '(none)')}"`}${clickError ? `; chapter click failed (${clickError.trim()})` : ''}`);
         await roam.waitForFunction(() => document.getElementById('title')?.hidden === true, null, { timeout: 5000 }).catch(() => null);
         await roam.keyboard.press('KeyH');
         await roam.waitForFunction(() => document.getElementById('help')?.hidden === false, null, { timeout: 5000 }).catch(() => null);
@@ -592,67 +610,206 @@ export async function reachable(ctx: Omit<Ctx, 'levelId' | 'level' | 'segments'>
       prod.proc.kill();
     }
 
-    // 2 + 3. finish it, with the level chosen by the game's default (no level param), then Enter at
-    // results and follow the chain the way a player would
-    const refs = levelRefs(ctx.root);
-    const chain = chapterChain(refs);
-    const original = chapterChain(refs.filter((l) => l.id !== JOURNEY_ENTRY_ID));
-    const journeys = chain[0]?.id === JOURNEY_ENTRY_ID ? [chain, original] : [chain];
-    const orphans = refs.filter((l) => l.chapter >= 1 && !journeys.flat().some((c) => c.id === l.id));
-    st.check('the opening and chapter select cover every playable chapter', orphans.length === 0, orphans.length ? `unreachable by finishing the chapter before: ${orphans.map((l) => `${l.id} (chapter ${l.chapter})`).join(', ')}` : chain.map((l) => l.id).join(' > '));
-    for (const [i, route] of journeys.entries()) {
-      const first = route[0]!;
-      const query = i === 0 ? '?harness=1' : `?harness=1&level=${first.id}`;
-      const g = await openGame({ ...ctx, levelId: first.id } as Ctx, { query });
-      try {
-        const loaded = await g.page.evaluate(() => window.__HARNESS__!.level()?.id ?? null);
-        const harnessIds = await g.page.evaluate(() => `${document.documentElement.className}: ${[...document.querySelectorAll('[id]')].map((e) => e.id).sort().join(' ')}`);
-        st.check('the harness page is bare (D-022: it sees no title, no how-to-play, no sound)', harnessIds === 'bare: app hud', harnessIds);
-        st.check(i === 0 ? 'default level is the opening route' : 'the original chapters can still start directly', loaded === first.id, `loaded "${loaded}"`);
-        for (const [i, ref] of route.entries()) {
-          const level = JSON.parse(readFileSync(join(ctx.root, 'levels', `${ref.id}.json`), 'utf8'));
-          const lctx = { ...ctx, levelId: ref.id, level, segments: (level.checkpoints?.length ?? 0) + 1 } as Ctx;
-          const tickLimit = Math.round(lctx.segments * NAV_CONFIG.segmentBudgetSec * NAV_CONFIG.stallMultiplier * FIXED_HZ);
-          const w = await walk(lctx, g.page, { startIndex: 1, tickLimit, quiet: true });
-          if (!st.check(`a player can finish ${ref.id} (bot plays it to results)`, !w.failure && w.snap.state === 'results', w.failure ?? `results after ${(w.ticks / FIXED_HZ).toFixed(2)}s`)) break;
-          const next = route[i + 1] ?? null;
-          await g.page.keyboard.press('Enter');
-          if (next) {
-            const got = await g.page
-              .waitForFunction((id) => window.__HARNESS__!.level()?.id === id && window.__HARNESS__!.snapshot().state === 'play' ? id : null, next.id, { timeout: 20000 })
-              .then((h) => h.jsonValue())
-              .catch(async () => g.page.evaluate(() => `${window.__HARNESS__!.level()?.id ?? '(none)'} in ${window.__HARNESS__!.snapshot().state}`));
-            if (!st.check(`Enter at results of ${ref.id} loads the next chapter`, got === next.id, `got ${got}, expected ${next.id} (chapter ${next.chapter})`)) break;
-          } else {
-            const s = await g.page
-              .waitForFunction(() => (window.__HARNESS__!.snapshot().state === 'menu' ? 'menu' : null), null, { timeout: 20000 })
-              .then((h) => h.jsonValue())
-              .catch(async () => g.page.evaluate(() => window.__HARNESS__!.snapshot().state));
-            st.check(`Enter at results of the last chapter (${ref.id}) returns to the menu`, s === 'menu', `state ${s}`);
-          }
-        }
-        st.check('zero console errors', g.errors.length === 0, g.errors.slice(0, 5).join(' | ') || 'none');
-      } finally {
-        await g.close();
-      }
-    }
-    if (refs.some((r) => r.id === JOURNEY_ENTRY_ID)) {
-      const data = JSON.parse(readFileSync(join(ctx.root, 'levels', `${JOURNEY_ENTRY_ID}.json`), 'utf8')) as Ctx['level'];
-      const lctx = { ...ctx, levelId: data.id, level: { ...data, critical_path: journeyPaths.rope }, segments: data.checkpoints.length + 1 };
-      const alternate = await openGame(lctx);
-      try {
-        const run = await walk(lctx, alternate.page, {
-          startIndex: 1,
-          tickLimit: Math.round(lctx.segments * NAV_CONFIG.segmentBudgetSec * NAV_CONFIG.stallMultiplier * FIXED_HZ),
-          quiet: true,
-        });
-        st.check('the exposed rope route reaches the shrine without an intermediate result',
-          !run.failure && run.snap.state === 'results' && run.snap.deaths === 0 && run.gateOpenTick >= 0,
-          run.failure ?? `cleared the courtyard and rope crossing in ${(run.ticks / FIXED_HZ).toFixed(2)}s`);
-        st.check('the rope route has no browser errors', alternate.errors.length === 0, alternate.errors.slice(0, 3).join(' | ') || 'none');
-      } finally {
-        await alternate.close();
-      }
-    }
+    await verifyProgression(ctx, st);
   });
+}
+
+type RunCtx = Omit<Ctx, 'levelId' | 'level' | 'segments'>;
+type Path = Ctx['level']['critical_path'];
+const CAMPAIGN_QUERY = '?harness=1&campaign=1';
+const levelContext = (ctx: RunCtx, id: string, path?: Path): Ctx => {
+  const level = JSON.parse(readFileSync(join(ctx.root, 'levels', `${id}.json`), 'utf8')) as Ctx['level'];
+  if (path) level.critical_path = path;
+  return { ...ctx, levelId: id, level, segments: level.checkpoints.length + 1 };
+};
+
+const playLevel = (ctx: Ctx, page: Page, untilHandoff: boolean): Promise<WalkResult> =>
+  walk(ctx, page, {
+    startIndex: 1,
+    tickLimit: Math.round(ctx.segments * NAV_CONFIG.segmentBudgetSec * NAV_CONFIG.stallMultiplier * FIXED_HZ),
+    quiet: true,
+    untilHandoff,
+  });
+
+/** The bot must enter the authored goal in the departing world and see the expected state on that tick. */
+function checkFinish(st: Stage, ctx: Ctx, run: WalkResult, next: string | null, label: string): boolean {
+  const { goal } = ctx.level;
+  const { snap } = run;
+  const atGoal = hdist(snap.feet, goal.pos) < (goal.radius ?? ctx.lintRules.goalRadiusDefault) &&
+    Math.abs(snap.feet[1] - goal.pos[1]) < ctx.lintRules.heightTolerance;
+  const finished = next ? snap.state === 'play' && snap.campaign.handoff === 'loading' && snap.campaign.next === next
+    : snap.state === 'results' && snap.campaign.handoff === null;
+  const secs = (run.ticks / FIXED_HZ).toFixed(2);
+  const status = snap.campaign.handoff ? `${snap.state}, handoff ${snap.campaign.handoff} to ${snap.campaign.next}` : snap.state;
+  return st.check(label, !run.failure && finished && atGoal && snap.deaths === 0,
+    run.failure ?? `${status} after ${secs}s at ${fmt(snap.feet)}, ${snap.deaths} deaths, checkpoints [${snap.checkpoints.join(', ')}]`);
+}
+
+/** A result at the shared goal is insufficient evidence that a branch actually was traversed. */
+function checkBranch(st: Stage, name: string, ctx: Ctx, run: WalkResult, otherRoute: Path): void {
+  const otherPositions = new Set(otherRoute.map((w) => wp(w).pos.join(',')));
+  const exclusive = ctx.level.critical_path.map(wp)
+    .map((w, index) => ({ ...w, index }))
+    .filter((w) => !otherPositions.has(w.pos.join(',')));
+  const covered = exclusive.filter((w) => run.reached.includes(w.index));
+  st.check(`${name}: all exclusive waypoints reached`, exclusive.length > 0 && covered.length === exclusive.length,
+    `${covered.length}/${exclusive.length}: ${covered.map((w) => fmt(w.pos)).join(' > ')}`);
+  const checkpoints = run.snap.checkpoints;
+  st.check(`${name}: all checkpoints activated in order`,
+    checkpoints.length === ctx.level.checkpoints.length && checkpoints.every((checkpoint, i) => checkpoint === i),
+    `activated [${checkpoints.join(', ')}]`);
+  const lastFell = Math.max(-1, ...run.fightLog.filter(([, , mode]) => mode === 'fallen').map(([tick]) => tick));
+  const down = run.snap.enemies.filter((e) => e.mode === 'fallen').length;
+  st.check(`${name}: all defenders down and gate opened after the fight`,
+    ctx.level.goal.once_clear === true && down > 0 && down === ctx.level.enemies?.length && lastFell >= 0 &&
+    run.gateEarly === 0 && run.gateOpenTick > lastFell && run.snap.gate === 1,
+    `${down} down; last fell on tick ${lastFell}; gate fully open on tick ${run.gateOpenTick}; ${run.gateEarly} ticks opened early`);
+}
+
+async function waitForPlay(page: Page, id: string, travels?: number): Promise<string> {
+  return page
+    .waitForFunction(({ next, travels }) => {
+      const harness = window.__HARNESS__!;
+      const { state, campaign } = harness.snapshot();
+      return harness.level()?.id === next && document.body.dataset['level'] === next && state === 'play' && campaign.handoff === null &&
+        (travels === undefined ? !campaign.active : campaign.active && campaign.travels === travels);
+    }, { next: id, travels }, { timeout: 20000 })
+    .then(() => id)
+    .catch(() => page.evaluate(() => {
+      const harness = window.__HARNESS__!;
+      const { state, campaign } = harness.snapshot();
+      return `${harness.level()?.id ?? '(none)'} in ${state}; campaign ${JSON.stringify(campaign)}`;
+    }));
+}
+
+async function enterToMenu(st: Stage, page: Page, last: string): Promise<void> {
+  await page.keyboard.press('Enter');
+  const state = await page.waitForFunction(() => window.__HARNESS__!.snapshot().state === 'menu', null, { timeout: 20000 })
+    .then(() => 'menu')
+    .catch(() => page.evaluate(() => window.__HARNESS__!.snapshot().state));
+  st.check(`Enter at results of ${last} returns to the menu`, state === 'menu', `state ${state}`);
+}
+
+export async function verifyProgression(ctx: RunCtx, st: Stage): Promise<void> {
+  const refs = levelRefs(ctx.root);
+  const campaign = campaignChain(refs);
+  const legacy = originalChapters(refs);
+  const orphans = refs.filter((l) => l.chapter >= 1 && ![...campaign, ...legacy].some((c) => c.id === l.id));
+  st.check('the opening and chapter select cover every playable chapter', orphans.length === 0,
+    orphans.length ? `unreachable: ${orphans.map((l) => l.id).join(', ')}`
+      : `campaign ${campaign.map((l) => l.id).join(' > ')}; original ${legacy.map((l) => l.id).join(' > ')}`);
+
+  if (!st.check('campaign has its opening and final ridge', campaign[0]?.id === JOURNEY_ENTRY_ID && campaign.at(-1)?.id === '04-summit-ridge')) return;
+  const game = await openGame(levelContext(ctx, JOURNEY_ENTRY_ID), { query: CAMPAIGN_QUERY });
+  try {
+    const harnessIds = await game.page.evaluate(() => `${document.documentElement.className}: ${[...document.querySelectorAll('[id]')].map((e) => e.id).sort().join(' ')}`);
+    st.check('the harness page is bare (D-022: it sees no title, no how-to-play, no sound)', harnessIds === 'bare: app hud', harnessIds);
+    const initial = await waitForPlay(game.page, JOURNEY_ENTRY_ID, 0);
+    st.check('the default campaign opens at Cedar Shrine', initial === JOURNEY_ENTRY_ID, `loaded "${initial}"`);
+
+    // Observe rendered results messages and world installs, including ones that could occur between two bot ticks.
+    const timeline = await game.page.evaluateHandle(() => {
+      const level = () => document.body.dataset['level'] ?? '(none)';
+      const levels = [level()];
+      const results: string[] = [];
+      const hud = document.getElementById('hud')!;
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type === 'attributes') levels.push(level());
+          else if ([...record.addedNodes].some((node) => /^COMPLETE\b/.test(node.textContent ?? ''))) results.push(level());
+        }
+      });
+      observer.observe(document.body, { attributes: true, attributeFilter: ['data-level'] });
+      observer.observe(hud, { childList: true });
+      return { levels, results, observer };
+    });
+    const stages: { level: string; state: string; seconds: number; checkpoints: number[]; deaths: number; campaign: WalkResult['snap']['campaign'] }[] = [];
+    for (const [i, ref] of campaign.entries()) {
+      const lctx = levelContext(ctx, ref.id);
+      const next = campaign[i + 1];
+      const run = await playLevel(lctx, game.page, Boolean(next));
+      stages.push({ level: ref.id, state: run.snap.state, seconds: run.ticks / FIXED_HZ,
+        checkpoints: run.snap.checkpoints, deaths: run.snap.deaths, campaign: run.snap.campaign });
+      const finished = checkFinish(st, lctx, run, next?.id ?? null,
+        next ? `campaign finish at ${ref.id} begins automatic travel` : `campaign finish at ${ref.id} shows results`);
+      if (ref.id === JOURNEY_ENTRY_ID) checkBranch(st, 'Cedar covered bridges', lctx, run, journeyPaths.rope);
+      if (ref.id === WATCHTOWER_ID) checkBranch(st, 'Watchtower switchback', lctx, run, ridgePaths.shortcut);
+      if (!finished) break;
+      if (next) {
+        const got = await waitForPlay(game.page, next.id, i + 1);
+        if (!st.check(`${ref.id} → ${next.id} without a keypress`, got === next.id, `loaded "${got}"`)) break;
+      }
+    }
+    const observed = await timeline.evaluate(({ levels, results, observer }) => {
+      observer.disconnect();
+      return { levels, results };
+    });
+    await timeline.dispose();
+    st.data['campaign'] = { ...observed, stages };
+    st.check('campaign loaded every chapter in order on the same page',
+      observed.levels.join(' > ') === campaign.map((r) => r.id).join(' > '), observed.levels.join(' > '));
+    const final = campaign.at(-1)!.id;
+    if (st.check('campaign showed exactly one results screen, at the Summit', observed.results.length === 1 && observed.results[0] === final,
+      `results: ${observed.results.join(' > ') || '(none)'}`)) {
+      await enterToMenu(st, game.page, final);
+    }
+    st.check('campaign has no browser errors', game.errors.length === 0, game.errors.slice(0, 5).join(' | ') || 'none');
+  } finally {
+    await game.close();
+  }
+
+  const first = legacy[0];
+  if (first) {
+    const game = await openGame(levelContext(ctx, first.id));
+    try {
+      const loaded = await waitForPlay(game.page, first.id);
+      st.check('the original chapters can still start directly', loaded === first.id, `loaded "${loaded}"`);
+      for (const [i, ref] of legacy.entries()) {
+        const lctx = levelContext(ctx, ref.id);
+        const run = await playLevel(lctx, game.page, false);
+        if (!checkFinish(st, lctx, run, null, `a player can finish ${ref.id} in chapter-select mode`)) break;
+        const next = legacy[i + 1];
+        if (next) {
+          await game.page.keyboard.press('Enter');
+          const got = await waitForPlay(game.page, next.id);
+          if (!st.check(`Enter at results of ${ref.id} loads the next original chapter`, got === next.id, `loaded "${got}"`)) break;
+        } else {
+          await enterToMenu(st, game.page, ref.id);
+        }
+      }
+      st.check('chapter-select run has no browser errors', game.errors.length === 0, game.errors.slice(0, 5).join(' | ') || 'none');
+    } finally {
+      await game.close();
+    }
+  }
+
+  const cedar = levelContext(ctx, JOURNEY_ENTRY_ID, journeyPaths.rope);
+  const rope = await openGame(cedar, { query: CAMPAIGN_QUERY });
+  try {
+    const run = await playLevel(cedar, rope.page, true);
+    checkBranch(st, 'Cedar rope shortcut', cedar, run, journeyPaths.covered);
+    const next = campaign[1]!.id;
+    if (checkFinish(st, cedar, run, next, 'the exposed rope route reaches Cedar Shrine without an intermediate result')) {
+      const got = await waitForPlay(rope.page, next, 1);
+      st.check('the rope route continues automatically from Cedar Shrine', got === next, `loaded "${got}"`);
+    }
+    st.check('the rope route has no browser errors', rope.errors.length === 0, rope.errors.slice(0, 3).join(' | ') || 'none');
+  } finally {
+    await rope.close();
+  }
+
+  const ridge = levelContext(ctx, WATCHTOWER_ID, ridgePaths.shortcut);
+  const shortcut = await openGame(ridge, { query: `${CAMPAIGN_QUERY}&level=${WATCHTOWER_ID}` });
+  try {
+    const run = await playLevel(ridge, shortcut.page, true);
+    checkBranch(st, 'Watchtower shortcut', ridge, run, ridgePaths.switchback);
+    const next = campaign.at(-1)!.id;
+    if (checkFinish(st, ridge, run, next, 'Watchtower shortcut reaches its exit without an intermediate result')) {
+      const got = await waitForPlay(shortcut.page, next, 1);
+      st.check('the Watchtower shortcut continues automatically to Summit', got === next, `loaded "${got}"`);
+    }
+    st.check('the Watchtower shortcut has no browser errors', shortcut.errors.length === 0, shortcut.errors.slice(0, 3).join(' | ') || 'none');
+  } finally {
+    await shortcut.close();
+  }
 }

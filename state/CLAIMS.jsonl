@@ -277,3 +277,7 @@
 {"id":"SINGLE-JUMP-WALLS","agent":"codex","ts":"2026-11-29T17:39:53.236Z","released":true}
 {"id":"CEDAR-SHRINE-SLICE","agent":"codex","ts":"2026-11-29T22:40:06.482Z","ttl_min":90}
 {"id":"CEDAR-SHRINE-SLICE","agent":"codex","ts":"2026-11-29T22:40:38.400Z","released":true}
+{"id":"CONTINUOUS-CAMPAIGN","agent":"codex","ts":"2026-11-29T22:56:49.241Z","ttl_min":180}
+{"id":"CONTINUOUS-CAMPAIGN","agent":"codex","ts":"2026-11-29T23:15:23.310Z","released":true}
+{"id":"COURTYARD-CROW-SWOOP","agent":"codex","ts":"2026-11-29T23:15:46.378Z","ttl_min":180}
+{"id":"COURTYARD-CROW-SWOOP","agent":"codex","ts":"2026-11-29T23:24:26.809Z","released":true}

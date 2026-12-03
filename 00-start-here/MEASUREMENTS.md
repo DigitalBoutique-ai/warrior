@@ -2756,7 +2756,9 @@ history is sampled at most every two fixed ticks, bounded to six seconds plus a
 0.45 s post-fight collection tail within the same bound, and requires 0.35 s to play.
 Playback is 0.35× with the live simulation frozen.
 
-The three scenic crows circle at x 23.5 with radii 9 and 5.8 m. Base height is
+The D-032 flock measurements below describe the original scenic pass. D-034
+records the current model and swoop. The three original crows circle at x 23.5
+with radii 9 and 5.8 m. Base height is
 5.1 m, increasing by 0.54 m between birds with a 0.46 m bob. Phase/period/scale:
 0.04/10 s/0.74, 0.18/12 s/0.60, 0.82/14 s/0.68. Wings pivot 0.21 m from the
 unit model center and flap at 3.6 Hz, blended into a glide by orbit phase.
@@ -2782,3 +2784,83 @@ chapter stage also pass. Real Chromium keyboard checks showed the kneel ducking 
 sweep, an airborne kick landing once and staggering its target, and replay
 advancing while live ticks and player position stood still. The new kneel and
 kick also responded to actual Chromium touch events.
+
+## D-033 Watchtower Ridge
+
+The authored geometry and both route fixtures are in
+`tools/levelgen/watchtower-ridge-07.mjs`. A 13 m timber crossing reaches the fork
+after a turn around the bank. The upper route climbs five 0.30 m steps that
+fit the measured 0.34 m autostep, crosses a 16 m span, and turns at a stone perch
+onto a 7.85 m bridge. The 0.24 m rails are collision. The shortcut uses 3.40 m
+rope decks and two regular jumps. The first jumps a 2.40 m break and the second
+lands on the arena shelf 1.50 m above the deck. The 0.06 m radius cables and
+plank edges use ink-deep around pale board tops, so the lower crossing reads
+against the stone faces. The fork, rejoin and exit checkpoints serve both routes.
+
+The shared 28 × 18 m arena provides solid ground for the camera and fights.
+The lookout and gate guard are 8.71 m apart and both stand beyond the rejoin
+checkpoint. In the trace the tower guard notices the player 0.90 s after the
+lookout falls. The watchtower roof reaches y 11 m at its peak. The final torii
+stands 4.70 m to the side of the exit line to clear the sightline past the
+painted gate roof. Three solid rock faces frame the ridge and thirteen footings
+sit below the walking surface. The rock mesh keeps the existing directional
+light blend and uses ink-deep for the ridge's shaded sides.
+
+Scene budgets on Chromium 158 SwiftShader peak at 63 draw calls and 278,048
+triangles over the switchback trace and six fixed cameras. Tier-1 ceilings
+remain 300 calls and 500,000 triangles.
+
+The switchbacks took 23.30 expert simulation seconds and the shortcut took
+17.18. Both routes reached all three checkpoints, cleared the guards before
+the gate opened, and finished without a cropped player frame. The switchback
+phase sweep passed at the spawn and all three checkpoints. First-time player
+duration is unmeasured.
+
+## D-034 courtyard crow flight
+
+The courtyard flock follows the fixed simulation clock in
+`src/systems/crow-swoop.ts`. The first eligible warning starts after 3.20 s.
+It lasts 1.05 s, followed by a 0.55 s dive, one contact check, and 0.90 s of
+pullout. A new warning waits 4.60 s after recovery. A grounded player can
+trigger a warning within x 10.8–31.4 m, z ±7.1 m and y −0.5–3 m while
+a swordsman stands in Cedar Shrine.
+
+The warning locks the target 1.18 m above the player's feet. The typical
+launch starts 5.50 m away and 4.60 m above the player's feet. Pullout
+aims 4.80 m beyond the target at a height of 3.70 m above the original
+feet. Contact checks within 0.76 m horizontally and 0.38–1.75 m above
+the player's current feet. Kneeling or moving out of this volume avoids
+contact. A hit interrupts the sword, kick and sprint for 0.28 s and scales
+current horizontal velocity to 55%. Movement remains available.
+
+The three circling birds share an orbit centered at x 23.5 m with radii
+9 and 5.8 m. Height starts at 5.1 m with a 0.54 m step between birds and
+a 0.46 m bob. Phase, period and scale are 0.04 / 10 s / 1.20,
+0.18 / 12 s / 1.08, and 0.82 / 14 s / 1.13. The wing cycle in the orbit
+runs at 3.6 Hz, accelerating to 5.3 Hz during warning and using a 4.5 Hz
+pulse during pullout. The warning blends into a bank, the wings tuck
+as the talons extend, and the bird climbs back into its orbit.
+
+The unscaled 3D crow spans 1.314 m from wingtip to wingtip and 0.689 m
+from bill to tail. An isolated single pass draws 9,768 triangles in
+three draws, with 3,780 for the body and 2,994 per wing. The shared
+unlit vertex material shades volumetric feathers in the ink ramp.
+Shoulder, wrist and primary-tip bones shape each wing. The tail
+fans out and each foot folds or extends independently.
+
+Scene budgets on Chromium 158 SwiftShader, over the existing 1,240-tick
+Cedar Shrine trace and six fixed cameras, measure 83 draw calls and
+347,678 triangles. The prior triangle ratchet was 289,514. The
+Tier-1 ceilings remain 300 calls and 500,000 triangles.
+
+At the normal Cedar Shrine spawn Chromium observed the first warning at tick
+192, the dive at tick 255, and contact at tick 288 (fixed 60 Hz). The selected
+bird descended from 4.61 m to 1.20 m. Contact interrupted the sword for 17
+ticks and then restored it. Holding C evaded in place. A 2.08 m sidestep
+also evaded. The perched hazard cue in Drifting Stones still switched
+between perched and airborne independently.
+
+The updated macOS baselines replayed with zero drift in all six Cedar
+Shrine views. The same build matched all six original Courtyard and six
+Drifting Stones reference frames. The existing Cedar Shrine trace passed
+unchanged, including the recorded guard fight, checkpoint sequence and goal.

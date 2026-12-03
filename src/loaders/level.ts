@@ -2,7 +2,7 @@
 // -> build meshes + Rapier colliders. Any violation throws, naming the field. Nothing is
 // skipped silently.
 
-import { JOURNEY_ENTRY_ID, type LevelRef } from '../systems/progression';
+import { JOURNEY_ENTRY_ID, WATCHTOWER_ID, type LevelRef } from '../systems/progression';
 import * as THREE from 'three';
 import { Ajv, type ErrorObject } from 'ajv';
 import type { RigidBody, Collider } from '@dimforge/rapier3d-compat';
@@ -249,7 +249,7 @@ export async function prepareLevel(data: LevelData): Promise<PreparedLevel> {
   const names = new Set(data.geometry.map((p) => p.asset));
   if (isInk(data)) {
     if (data.hazards?.some((h) => h.type === 'patroller')) names.add(INK.patroller);
-    if (data.id === JOURNEY_ENTRY_ID || data.hazards?.some((h) => h.type === 'patroller' && h.crow)) names.add(INK.crow);
+    if (data.hazards?.some((h) => h.type === 'patroller' && h.crow)) names.add(INK.crow);
   }
   const meshes = [...names].map((n) => MANIFEST.get(n)).filter((a): a is MeshAsset => a?.kind === 'mesh');
   // D-020: the player's figure is decoded with the level, so no level is ever installed without it
@@ -270,15 +270,14 @@ export async function prepareLevel(data: LevelData): Promise<PreparedLevel> {
 // ---------- loading ----------
 const SOURCES = import.meta.glob<string>(['../../levels/*.json', '!../../levels/*.schema.json'], { query: '?raw', import: 'default' });
 
-/** D-014 fix 3: every level's id and chapter, for progression (src/systems/progression.ts). Reads only
- *  those two fields; a level is still fully validated by parseLevel when it is actually loaded. */
+/** Progression and travel labels. Full validation still runs when the level is loaded. */
 let INDEX: Promise<LevelRef[]> | null = null;
 export function levelIndex(): Promise<LevelRef[]> {
   INDEX ??= Promise.all(
     Object.entries(SOURCES).map(async ([key, loader]) => {
-      const j = JSON.parse(await loader()) as { id?: unknown; chapter?: unknown };
+      const j = JSON.parse(await loader()) as { id?: unknown; chapter?: unknown; title?: unknown };
       const id = typeof j.id === 'string' ? j.id : key.replace('../../levels/', '').replace('.json', '');
-      return { id, chapter: typeof j.chapter === 'number' ? j.chapter : -1 };
+      return { id, chapter: typeof j.chapter === 'number' ? j.chapter : -1, title: typeof j.title === 'string' ? j.title : undefined };
     }),
   );
   return INDEX;
@@ -327,6 +326,7 @@ interface PlatformInstance {
 }
 
 export interface LevelInstance {
+  readonly flock: ReturnType<typeof buildCourtyardFlock> | null;
   data: LevelData;
   root: THREE.Group;
   /** Debug-only visuals (critical path line). */
@@ -462,6 +462,23 @@ function colliderDesc(kind: ColliderKind, size: THREE.Vector3, where: string): I
 }
 
 export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance {
+  const bodies: RigidBody[] = [];
+  const createBody = (description: RAPIER.RigidBodyDesc): RigidBody => {
+    const body = physics.world.createRigidBody(description);
+    bodies.push(body);
+    return body;
+  };
+  try {
+    return assembleLevel(data, physics, createBody);
+  } catch (err) {
+    // A travel build can fail while the previous scene still owns the world.
+    // Remove only this level's partially built bodies, leaving that scene intact.
+    for (const body of bodies) physics.removeBody(body);
+    throw err;
+  }
+}
+
+function assembleLevel(data: PreparedLevel, physics: Physics, createBody: (description: RAPIER.RigidBodyDesc) => RigidBody): LevelInstance {
   const root = new THREE.Group();
   root.name = `level:${data.id}`;
   const debugRoot = new THREE.Group();
@@ -517,7 +534,7 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
 
 
   // static geometry: one fixed body, one collider per placement
-  const fixed = physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  const fixed = createBody(RAPIER.RigidBodyDesc.fixed());
 
   // D-026: the gate's doors. Each is a collision box like any other, on the same fixed body, but its collider is
   // kept so it can be switched off while the gate stands open. Greybox: its box is drawn while it collides.
@@ -618,7 +635,7 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
     if (a.kind !== 'primitive') throw new Error(`[level] platforms[${i}]: "${a.name}" is a ${a.kind} asset — moving platforms are primitive-only for now`);
     const size = new THREE.Vector3(...a.size);
     const start = pointOnPath(def.path, platformParam(def, 0), new THREE.Vector3());
-    const body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(start.x, start.y, start.z));
+    const body = createBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(start.x, start.y, start.z));
     const kind = def.collider ?? a.collider;
     if (kind === 'none') throw new Error(`[level] platforms[${i}]: a platform needs a collider`);
     const collider = physics.world.createCollider(colliderDesc(kind, size, `platforms[${i}]`), body);
@@ -715,13 +732,13 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
   // D-020: an ink level's far field is painted (paint layer), under root so it leaves with the level
   const backdrop = ink ? buildBackdrop(data.bounds, Math.min(...data.critical_path.map((w) => waypointPos(w)[1])), yardLook ? [] : seamLook ? SEAM.cliffs : driftLook ? DRIFT.cliffs : summitLook ? SUMMIT.cliffs : undefined, driftLook ? DRIFT.mist : summitLook ? SUMMIT.look.mist : undefined, driftLook || summitLook ? 1 : undefined, summitLook ? SUMMIT.far : undefined) : null; // D-029: the drift's far peaks are not squashed; D-030: the summit has its own far field, below him
   if (backdrop) root.add(backdrop.root);
-  const cliffWall = rockMasses.length ? buildCliffWall(rockMasses, summitLook) : null;
+  const cliffWall = rockMasses.length ? buildCliffWall(rockMasses, summitLook, data.id === WATCHTOWER_ID ? 'ink-deep' : undefined) : null;
   if (cliffWall) root.add(cliffWall);
   const pathWash = ink && !yardLook && walkTops.length ? buildPathWash(walkTops) : null; // the yard's floor is flags, not a brushed path
   if (pathWash) root.add(pathWash.root);
   const courtyard = yardLook ? buildCourtyard(yardBoxes, doorBoxes) : null;
   if (courtyard) root.add(courtyard.root);
-  const flock = courtyard && data.id === JOURNEY_ENTRY_ID ? buildCourtyardFlock(() => inkMesh(INK.crow)) : null;
+  const flock = courtyard && data.id === JOURNEY_ENTRY_ID ? buildCourtyardFlock() : null;
   if (flock) root.add(flock.root);
   let flockTime = 0, flockDt = 0;
   const seam = seamLook ? buildSeam(seamBoxes) : null; // D-028
@@ -734,6 +751,7 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
 
   return {
     data,
+    flock,
     root,
     debugRoot,
     pickables,
@@ -807,6 +825,7 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
       for (const p of platforms) physics.removeBody(p.body);
       root.removeFromParent();
       debugRoot.removeFromParent();
+      flock?.dispose();
       root.traverse((o) => {
         if (o instanceof THREE.Mesh && o.geometry !== boxGeo && !o.userData['sharedAsset']) o.geometry.dispose();
       });
@@ -818,7 +837,6 @@ export function buildLevel(data: PreparedLevel, physics: Physics): LevelInstance
       cliffWall?.material.dispose();
       pathWash?.dispose();
       courtyard?.dispose();
-      flock?.dispose();
       seam?.dispose();
       drift?.dispose();
       summit?.dispose();

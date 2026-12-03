@@ -217,6 +217,16 @@ export class TouchUi {
     }
   }
 
+  /** A new area discards old action presses while the steering thumb stays on the stick. */
+  clearActionInputs(): void {
+    for (const [id, role] of this.roles) {
+      if (role.kind !== 'button') continue;
+      this.drop(role);
+      this.roles.set(id, { kind: 'none' });
+    }
+    this.source.clearButtons();
+  }
+
   /** The card for `pause` or `results`: its word and its buttons. Built when what it is for changes. */
   private fillCard(s: 'pause' | 'results'): void {
     const W = TOUCH.words;
