@@ -3,12 +3,12 @@
 **CLOSED 2026-11-11.** A fresh session did section 2: the review is recorded in OQ-073, five findings are fixed in
 10991df, the rest are B-59 to B-73, and the left click is in the how-to-play table. What follows is history.
 
-The task is `/Users/timdevallee/Code/warrior/00-start-here/PROMPT-TITLE-AUDIO-SWORD.md` (71 lines, untracked in the
+The task is `~/Code/warrior/00-start-here/PROMPT-TITLE-AUDIO-SWORD.md` (71 lines, untracked in the
 main checkout: read it first). Tim asked for all of it in one PR. The reviewer merges. Do not deploy.
 
 ## 1. Where things stand
 
-- Worktree `/Users/timdevallee/Code/warrior/.claude/worktrees/title-audio-sword`, branch `title-audio-sword`, cut
+- Worktree `~/Code/warrior/.claude/worktrees/title-audio-sword`, branch `title-audio-sword`, cut
   from origin/main at d9fad33. **PR #35**, OPEN, DRAFT: https://github.com/zthebaron/warrior/pull/35
 - Claim `TITLE-AUDIO-SWORD` is held by agent `title-audio-sword` on main (b8ceb89, ttl 480 min from 23:46Z).
 - **All four things in the brief are built, committed and pushed.** The reviewer's note that sound and the slash
@@ -33,7 +33,7 @@ main checkout: read it first). Tim asked for all of it in one PR. The reviewer m
 2. **Read the independent review and fix what it confirmed.** A workflow (run id `wf_a7c194c0-966`, five
    reviewers of db5d964, each finding re-checked by a skeptic) was still running when this was written. Its
    results are one JSON line per agent in
-   `/Users/timdevallee/.claude/projects/-Users-timdevallee-Code-warrior--claude-worktrees-title-audio-sword/71bcbee5-0f41-4a44-958d-2357cca10846/subagents/workflows/wf_a7c194c0-966/journal.jsonl`
+   `~/.claude/projects/<title-audio-sword worktree project dir>/71bcbee5-0f41-4a44-958d-2357cca10846/subagents/workflows/wf_a7c194c0-966/journal.jsonl`
    (lines with `"type":"result"`; the verify agents return `verdicts[]` with `real`, `evidence`, `fix`). Act only
    on `real: true`, and check each against the code yourself first: a review is a proposal (CLAUDE.md). If the
    journal has fewer than ten result lines the run was cut short: re-launch it from

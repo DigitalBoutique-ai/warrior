@@ -5,7 +5,7 @@
 
 
 ## 1. Branch, PR, and exactly what is left
-- Worktree `/Users/timdevallee/Code/warrior/.claude/worktrees/ch1-assets`, branch `art-pass-2` (off main; head 4f004a4 + this file). PR 31 (art pass 1) and PR 33 (art-gen round 2) are MERGED.
+- Worktree `~/Code/warrior/.claude/worktrees/ch1-assets`, branch `art-pass-2` (off main; head 4f004a4 + this file). PR 31 (art pass 1) and PR 33 (art-gen round 2) are MERGED.
 - **PR #34** `art-pass-2` -> main: OPEN, DRAFT. https://github.com/zthebaron/warrior/pull/34. Tim merges; he asked for ONE PR.
 - Local state at 4f004a4: full playtest PASS before the last two fixes; after them chapter 1 `counters`, `post` 26/26 and `visual` (darwin) PASS; typecheck, lint:levels, lint:decisions, assets:budget PASS. Not re-run after them: the other four levels and the game stages (CI will).
 - **Only thing red on CI: `level (01-lower-stair)` on `visual`** (so `playtest` too). The committed Linux goldens for chapter 1 are run 42911617289's actuals, taken BEFORE two layout fixes (bay taper, the open cleft), so some cameras now differ.

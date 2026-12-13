@@ -6,7 +6,7 @@ close-out in section 2.** If the session that wrote this finished it too, the la
 
 ## 1. Where things stand
 
-- Worktree `/Users/timdevallee/Code/warrior/.claude/worktrees/ch3-ink`, branch `ch3-ink`, no upstream: push with
+- Worktree `~/Code/warrior/.claude/worktrees/ch3-ink`, branch `ch3-ink`, no upstream: push with
   `git push origin HEAD:refs/heads/ch3-ink`. Cut from origin/main at 584a9d4. NEVER `HEAD:main` from here.
 - **PR #45** https://github.com/zthebaron/warrior/pull/45, "CH3-INK: the drifting stones, painted", a DRAFT, with
   its body: the 12-line report (copy at `$CLAUDE_JOB_DIR/tmp/ch3/pr-body.md`, job bf6381cf; if gone, read it back

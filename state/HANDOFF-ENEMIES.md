@@ -10,13 +10,13 @@ SwiftShader draws the ink pass black, so they were taken with `frame.ts --gpu` (
 session's handoff as it was written, kept as a record: its section 2 is no longer a to-do list, and where it
 differs from OQ-075 or MEASUREMENTS, they are right.
 
-The task is `/Users/timdevallee/Code/warrior/00-start-here/PROMPT-ENEMIES.md` (untracked in the main checkout:
+The task is `~/Code/warrior/00-start-here/PROMPT-ENEMIES.md` (untracked in the main checkout:
 read it first, all of it). Tim asked for all of it in one PR. The reviewer merges. Do not deploy. The brief says
 usage is tight and no multi-agent review workflow: work solo, one focused self-review of the combat code at the end.
 
 ## 1. Where things stand
 
-- Worktree `/Users/timdevallee/Code/warrior/.claude/worktrees/enemies`, branch `enemies` (no upstream set: push with
+- Worktree `~/Code/warrior/.claude/worktrees/enemies`, branch `enemies` (no upstream set: push with
   `git push origin HEAD:refs/heads/enemies`). Cut from origin/main at 36be83d.
 - **PR #37, OPEN, DRAFT:** https://github.com/zthebaron/warrior/pull/37
 - Claim `ENEMIES` held by agent `enemies` on main (afe4c86, ttl 600 min from 02:50Z, so it lapses about 12:50Z).
