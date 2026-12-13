@@ -9,7 +9,7 @@ last line of this file says COMPLETE.
 
 ## 1. Where things stand
 
-- Worktree `/Users/timdevallee/Code/warrior/.claude/worktrees/courtyard`, branch `courtyard`, no upstream: push
+- Worktree `~/Code/warrior/.claude/worktrees/courtyard`, branch `courtyard`, no upstream: push
   with `git push origin HEAD:refs/heads/courtyard`. Cut from origin/main at a165120.
 - **PR #41** https://github.com/zthebaron/warrior/pull/41, title as the brief gives it, opened as a draft.
 - Claim `COURTYARD` held by agent `courtyard` on main (b3c12f3, 600 min from 2026-11-13T01:05Z).

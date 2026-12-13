@@ -6,7 +6,7 @@ last line of this file says COMPLETE.
 
 ## 1. Where things stand
 
-- Worktree `/Users/timdevallee/Code/warrior/.claude/worktrees/ch2-ink`, branch `ch2-ink`, no upstream: push with
+- Worktree `~/Code/warrior/.claude/worktrees/ch2-ink`, branch `ch2-ink`, no upstream: push with
   `git push origin HEAD:refs/heads/ch2-ink`. Cut from origin/main at 586bf3d. NEVER `HEAD:main` from here.
 - **PR #44** https://github.com/zthebaron/warrior/pull/44, "CH2-INK: the cliff seam, painted", a DRAFT.
 - Claim `CH2-INK` held by agent `ch2-ink` on main (12a09c7, 600 min from 2026-11-13T19:54Z).

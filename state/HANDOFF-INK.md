@@ -1,7 +1,7 @@
 # HANDOFF-INK (written 2026-11-10 ~17:45Z by session ink-refine, for a fresh session with zero memory)
 
 ## 1. Branches and PRs
-- Worktree: `/Users/timdevallee/Code/warrior/.claude/worktrees/ch1-assets`, local branch `ink-refine` (HEAD 5f93f22 + this file).
+- Worktree: `~/Code/warrior/.claude/worktrees/ch1-assets`, local branch `ink-refine` (HEAD 5f93f22 + this file).
 - PR #27 `ch1-assets` -> main (head 164c9fb): OPEN, ready, was green. Tim's. DO NOT touch or push to it.
 - PR #29 `ink-refine` -> base `ch1-assets` (stacked on #27): OPEN, NOT green yet. GitHub retargets it to main when #27 merges.
 - Claim `INK-REFINE` (agent `ink-refine`) taken ~16:50Z, 90 min TTL, lives on main's `state/CLAIMS.jsonl`. Release when #29 is green.

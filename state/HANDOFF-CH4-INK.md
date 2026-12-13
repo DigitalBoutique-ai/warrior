@@ -11,7 +11,7 @@ of this file says COMPLETE.
 
 ## 1. Where things stand
 
-- Worktree `/Users/timdevallee/Code/warrior/.claude/worktrees/ch4-ink`, branch `ch4-ink`, no upstream: push with
+- Worktree `~/Code/warrior/.claude/worktrees/ch4-ink`, branch `ch4-ink`, no upstream: push with
   `git push origin HEAD:refs/heads/ch4-ink`. Cut from origin/main at 7fae5e2; its first commit is the claim
   (d528ce6), which is on main. NEVER `HEAD:main` from here.
 - **PR #46** https://github.com/zthebaron/warrior/pull/46, "CH4-INK: the summit ridge, painted", a DRAFT. Its body
@@ -43,7 +43,7 @@ of this file says COMPLETE.
 3. In the PR body replace "CI: pending." with "CI: 13 of 13 green on <sha> (run <id>).", `gh pr edit 46
    --body-file <file>`, then `gh pr ready 46`.
 4. Release the claim from a detached origin/main, never from `ch4-ink`: the scratch worktree
-   `/Users/timdevallee/Code/warrior/.claude/worktrees/ch3-ink/.claude/worktrees/claim-ch3-release` is there for it
+   `~/Code/warrior/.claude/worktrees/ch3-ink/.claude/worktrees/claim-ch3-release` is there for it
    (enter it with the EnterWorktree tool's `path`, `git fetch origin`, `git checkout --detach origin/main`),
    `node tools/claim.mjs release CH4-INK --agent ch4-ink`, commit the ledger line alone,
    `git log --oneline --stat origin/main..HEAD` must show exactly one commit touching only `state/CLAIMS.jsonl`,
